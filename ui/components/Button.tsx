@@ -1,5 +1,6 @@
 /**
- * The app's one button, in WinUI's two looks: `accent` for the main action on a screen, `standard` for the rest.
+ * The app's one button, in WinUI's looks: `accent` for the main action on a screen, `standard` for the rest, and
+ * `link` (WinUI's HyperlinkButton) for a minor action that shouldn't compete with them.
  * Icon-only buttons need a `label` so screen readers can name them; it also becomes the tooltip.
  */
 import type { ComponentChildren } from 'preact';
@@ -7,7 +8,7 @@ import type { ComponentChildren } from 'preact';
 type Props = {
   children: ComponentChildren;
   onClick?: () => void;
-  variant?: 'accent' | 'standard';
+  variant?: 'accent' | 'standard' | 'link';
   disabled?: boolean;
   label?: string;
   tooltip?: string;
@@ -18,6 +19,7 @@ type Props = {
 const LOOKS = {
   accent: 'bg-accent text-on-accent hover:bg-accent-hover border border-transparent',
   standard: 'bg-control text-text border border-control-line hover:bg-control-hover',
+  link: 'text-accent border border-transparent hover:bg-subtle-hover',
 };
 
 export function Button(props: Props) {

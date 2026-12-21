@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>WinOrchard</title>
+  <defs>
+    <linearGradient id="crown" x1="0.25" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#8FE27C"/>
+      <stop offset="0.6" stop-color="#3CB56A"/>
+      <stop offset="1" stop-color="#178A55"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.32" cy="0.22" r="0.55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A9744A"/>
+      <stop offset="1" stop-color="#7A4E2E"/>
+    </linearGradient>
+    <linearGradient id="fruit" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FF9F7A"/>
+      <stop offset="1" stop-color="#E0452E"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#4CC2FF"/>
+      <stop offset="1" stop-color="#0067C0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <!-- Trunk with two branches, so the crown reads as a tree -->
+    <path d="M114 236 V168 L88 142 L98 132 L118 152 V120 H138 V146 L160 124 L170 134 L138 166 V236 Z" fill="url(#trunk)"/>
+    <!-- Crown -->
+    <ellipse cx="124" cy="96" rx="92" ry="78" fill="url(#crown)"/>
+    <ellipse cx="124" cy="96" rx="92" ry="78" fill="url(#shine)"/>
+    <!-- Fruit -->
+    <circle cx="78" cy="98" r="15" fill="url(#fruit)"/>
+    <circle cx="146" cy="64" r="15" fill="url(#fruit)"/>
+    <circle cx="164" cy="124" r="15" fill="url(#fruit)"/>
+    <circle cx="112" cy="136" r="13" fill="url(#fruit)"/>
+  </g>
+  <!-- Update badge: WinUI's accent blue, with an upward arrow -->
+  <g filter="url(#shadow)">
+    <circle cx="202" cy="202" r="44" fill="url(#badge)" stroke="#ffffff" stroke-width="7"/>
+    <path d="M202 176 L225 201 H211 V227 H193 V201 H179 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

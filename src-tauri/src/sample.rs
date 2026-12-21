@@ -1,0 +1,142 @@
+//! Sample mode, for trying the screens without touching the PC: made-up apps to update and install, and actions that
+//! only pretend (optionally failing, to see error states). Only development builds can switch it on (Settings >
+//! Developer, or the `--sample` argument); the commands check `Sample::active` before doing real work.
+//! Tauri manages one `Sample` for the whole app (see `main.rs`).
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use crate::winget::{Outcome, Package};
+
+/// Every sample app's id starts like this, so a sample app is never passed to winget even with sample mode off.
+const SAMPLE_ID_PREFIX: &str = "WinOrchard.Sample.";
+
+/// `Sample::mode` values.
+const OFF: u8 = 0;
+const ON: u8 = 1;
+const ON_AND_FAILING: u8 = 2;
+
+#[derive(Default)]
+pub struct Sample {
+    mode: AtomicU8,
+    /// Sample apps "updated" this session, which leave the list of updates as real ones would.
+    updated: Mutex<Vec<String>>,
+}
+
+pub fn is_sample_id(id: &str) -> bool {
+    id.starts_with(SAMPLE_ID_PREFIX)
+}
+
+impl Sample {
+    pub fn active(&self) -> bool {
+        cfg!(debug_assertions) && self.mode.load(Ordering::Relaxed) != OFF
+    }
+
+    /// Switches sample mode; `--sample` on the command line keeps it on. Returns whether it is on now.
+    pub fn configure(&self, sample: bool, failures: bool) -> bool {
+        let sample = sample || std::env::args_os().any(|arg| arg == "--sample");
+        let mode = match (sample, failures) {
+            (false, _) => OFF,
+            (true, false) => ON,
+            (true, true) => ON_AND_FAILING,
+        };
+        let previous = self.mode.swap(mode, Ordering::Relaxed);
+        if previous == OFF || mode == OFF {
+            self.updated_apps().clear();
+        }
+        sample
+    }
+
+    pub fn updates(&self) -> Vec<Package> {
+        let updated = self.updated_apps();
+        let mut apps = examples();
+        apps.retain(|package| !updated.contains(&package.id));
+        apps
+    }
+
+    pub fn action(&self, id: &str, update: bool) -> Outcome {
+        let found = examples().iter().any(|package| package.id == id);
+        let success = found && self.mode.load(Ordering::Relaxed) != ON_AND_FAILING;
+        if success && update {
+            self.updated_apps().push(id.to_owned());
+        }
+        let message = if !found {
+            "Choose a sample package to simulate this action."
+        } else if !success {
+            "Simulated failure. Nothing was installed or changed."
+        } else {
+            ""
+        };
+        Outcome {
+            success,
+            message: message.into(),
+            restart_needed: false,
+            code: None,
+        }
+    }
+
+    fn updated_apps(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        // A panic while holding the list can't leave it inconsistent (it's only pushed to or cleared).
+        self.updated.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+/// Catalog search among the sample apps, as winget would answer: the catalog version, no update.
+pub fn search(query: &str) -> Vec<Package> {
+    let query = query.trim().to_lowercase();
+    let mut found = examples();
+    found.retain(|package| package.name.to_lowercase().contains(&query) || package.id.to_lowercase().contains(&query));
+    for package in &mut found {
+        package.version = package.available.take().unwrap_or_default();
+    }
+    found
+}
+
+/// The made-up apps. Names say "(sample)" so they can't be mistaken for real ones.
+pub fn examples() -> Vec<Package> {
+    let apps = [
+        ("Orchard Text Editor (sample)", "Editor", "1.0", "1.2"),
+        ("Orchard Image Viewer (sample)", "Viewer", "3.1", "3.2"),
+        ("Orchard Tools (sample)", "Tools", "Unknown", "2.0"),
+    ];
+    apps.into_iter()
+        .map(|(name, id, version, available)| Package {
+            name: name.into(),
+            id: format!("{SAMPLE_ID_PREFIX}{id}"),
+            version: version.into(),
+            available: Some(available.into()),
+            source: "winget".into(),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_returns_only_made_up_catalog_apps() {
+        let entries = search("image");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, "WinOrchard.Sample.Viewer");
+        assert_eq!(entries[0].available, None);
+        assert!(search("7-Zip").is_empty());
+    }
+
+    #[test]
+    fn an_updated_sample_app_leaves_the_list_and_failing_mode_changes_nothing() {
+        let sample = Sample::default();
+        sample.configure(true, true);
+        assert!(!sample.action("WinOrchard.Sample.Editor", true).success);
+        assert_eq!(sample.updates().len(), 3);
+        sample.configure(true, false);
+        assert!(sample.action("WinOrchard.Sample.Editor", true).success);
+        assert_eq!(sample.updates().len(), 2);
+    }
+
+    #[test]
+    fn only_sample_ids_are_recognised_as_samples() {
+        assert!(is_sample_id("WinOrchard.Sample.Tools"));
+        assert!(!is_sample_id("7zip.7zip"));
+    }
+}

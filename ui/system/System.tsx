@@ -1,4 +1,8 @@
-/** WinUI System tab: tool selection on the left, step preview and results on the right. */
+/**
+ * The System tab, WinUI-style: Topgrade's tools on the left, each with a switch (only ready ones start on, see
+ * `stepLook.ts`), and one "Update N tools" button; on the right, what a selected tool runs, the confirmation and
+ * the log. The Topgrade work itself is in `src-tauri/src/topgrade/`.
+ */
 import { diagnosticText, t } from '../i18n/language';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useRef, useState } from 'preact/hooks';
@@ -12,6 +16,7 @@ import {
 import type { SystemResult, TopgradeStep } from '../bindings';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
+import { isReady, stepIcon } from './stepLook';
 
 const TEXT = {
   get scan() {
@@ -20,8 +25,9 @@ const TEXT = {
   get checking() {
     return t('Looking for tools…');
   },
-  get run() {
-    return t('Run steps');
+  run: (count: number) => {
+    if (count === 0) return t('Update tools');
+    return count === 1 ? t('Update 1 tool') : t('Update {0} tools', count);
   },
   get runOne() {
     return t('Run this step');
@@ -39,7 +45,10 @@ const TEXT = {
     return t('System updates');
   },
   get empty() {
-    return t('Choose the tools to update, or select a tool to see what it runs.');
+    return t('Switch on the tools to update, then press Update. Select a tool to see what it runs.');
+  },
+  get notReady() {
+    return t("WinOrchard can't run this tool now, so it stays off.");
   },
   get none() {
     return t('No available Topgrade steps were found.');
@@ -97,7 +106,10 @@ export function useSystem(active: boolean) {
   const install = useInstallPackage();
 
   const rows = steps.data ?? [];
-  const checked = rows.flatMap((step) => (step.id && !disabled.includes(step.id) ? [step.id] : []));
+  // Only ready steps can be included; the user switches them off one by one (`disabled`).
+  const checked = rows.flatMap((step) =>
+    step.id && isReady(step.status) && !disabled.includes(step.id) ? [step.id] : [],
+  );
 
   function toggle(id: string) {
     setDisabled((previous) => (previous.includes(id) ? previous.filter((key) => key !== id) : [...previous, id]));
@@ -175,7 +187,7 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
           </Button>
         ) : (
           <Button variant="accent" disabled={blocked || checked.length === 0} onClick={() => setConfirm(checked)}>
-            {TEXT.run}
+            {TEXT.run(checked.length)}
           </Button>
         )}
       </div>
@@ -188,12 +200,14 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
               class="flex min-w-0 grow items-center gap-3 rounded-control p-2 text-left hover:bg-subtle-hover aria-pressed:bg-subtle-selected"
               onClick={() => setSelected(step)}
             >
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-control bg-control">
-                <Glyph name="settings" size={16} />
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-control bg-control text-accent">
+                <Glyph name={stepIcon(step.name)} size={16} />
               </span>
               <span class="min-w-0">
                 <span class="block truncate">{step.name}</span>
-                <span class="block text-xs text-muted">{t(step.status)}</span>
+                <span class={`block text-xs ${isReady(step.status) ? 'text-muted' : 'text-caution'}`}>
+                  {t(step.status)}
+                </span>
               </span>
             </button>
             <button
@@ -201,7 +215,8 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
               role="switch"
               aria-label={t('Include {0}', step.name)}
               aria-checked={!!step.id && checked.includes(step.id)}
-              disabled={!step.id || run.isPending}
+              disabled={!step.id || !isReady(step.status) || run.isPending}
+              title={isReady(step.status) ? undefined : TEXT.notReady}
               class="flex h-5 w-10 shrink-0 items-center rounded-full border border-control-line bg-control px-1 aria-checked:justify-end aria-checked:bg-accent aria-checked:text-on-accent disabled:opacity-40"
               onClick={() => {
                 if (step.id) state.toggle(step.id);
@@ -223,8 +238,8 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
     <section class="p-8">
       {selected ? (
         <header class="mb-5 flex items-center gap-4">
-          <span class="flex size-16 items-center justify-center rounded-card bg-control">
-            <Glyph name="settings" size={30} />
+          <span class="flex size-16 items-center justify-center rounded-card bg-control text-accent">
+            <Glyph name={stepIcon(selected.name)} size={30} />
           </span>
           <div>
             <h1 class="text-xl font-semibold">{selected.name}</h1>
@@ -242,7 +257,7 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
           {diagnosticText(steps.error.message)}
         </pre>
       )}
-      {selected?.id ? (
+      {selected?.id && isReady(selected.status) && (
         <Button
           variant="accent"
           disabled={busy || steps.isFetching || preview.isFetching}
@@ -250,23 +265,14 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
         >
           {TEXT.runOne}
         </Button>
-      ) : (
-        !selected && (
-          <Button
-            variant="accent"
-            disabled={busy || steps.isFetching || !state.checked.length}
-            onClick={() => state.setConfirm(state.checked)}
-          >
-            {TEXT.run}
-          </Button>
-        )
       )}
+      {selected && !isReady(selected.status) && <p class="text-muted">{TEXT.notReady}</p>}
       {state.confirm.length > 0 && (
         <div class="mt-4 rounded-card border border-line bg-card p-4">
           <p class="mb-3">{TEXT.confirmation}</p>
           <div class="flex gap-2">
             <Button variant="accent" disabled={busy || preview.isFetching} onClick={state.start}>
-              {TEXT.run}
+              {TEXT.run(state.confirm.length)}
             </Button>
             <Button onClick={() => state.setConfirm([])}>{TEXT.cancel}</Button>
           </div>
@@ -280,7 +286,7 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
           </pre>
         </div>
       )}
-      <h2 class="mt-5 font-semibold">{TEXT.log}</h2>
+      {(run.isPending || run.isError || run.data) && <h2 class="mt-5 font-semibold">{TEXT.log}</h2>}
       {run.isPending && <p role="status">{state.stopping ? TEXT.stopping : TEXT.running}</p>}
       {run.isError && (
         <p role="alert" class="text-critical">
@@ -301,7 +307,7 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
 function Setup({ state, busy }: { state: State; busy: boolean }) {
   return (
     <div class="m-auto max-w-112 space-y-4 p-8">
-      <Glyph name="settings" size={42} />
+      <Glyph name="package" size={42} />
       <h1 class="text-xl font-semibold">{TEXT.setup}</h1>
       <p class="text-muted">{TEXT.setupDescription}</p>
       <div class="flex gap-3">

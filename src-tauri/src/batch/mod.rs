@@ -10,10 +10,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use specta::Type;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
 use crate::elevated::{self, Helper, Start};
+use crate::sample::{self, Sample};
 use crate::winget::{self, Action, Outcome, Package};
 use crate::{debug, per_user};
 use order::Rank;
@@ -72,8 +73,7 @@ pub fn start(app: AppHandle, control: Arc<BatchControl>, packages: Vec<Package>,
         return Err("A batch is already running.".into());
     }
     control.stop.store(false, Ordering::SeqCst);
-    let sample = crate::commands::developer::sample_active()
-        || packages.iter().any(|pkg| pkg.id.starts_with("WinOrchard.Sample."));
+    let sample = app.state::<Sample>().active() || packages.iter().any(|pkg| sample::is_sample_id(&pkg.id));
     std::thread::spawn(move || {
         if sample {
             run_sample(&app, &control, &packages);
@@ -105,7 +105,7 @@ fn run_sample(app: &AppHandle, control: &BatchControl, packages: &[Package]) {
             app,
             BatchEvent::ItemFinished {
                 id: pkg.id.clone(),
-                outcome: crate::commands::developer::sample_action(&pkg.id, true),
+                outcome: app.state::<Sample>().action(&pkg.id, true),
             },
         );
         completed += 1;

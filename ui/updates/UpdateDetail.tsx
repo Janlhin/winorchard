@@ -1,6 +1,7 @@
 /**
  * The right pane of the Updates tab, laid out like the WinUI version: the app and its publisher, the installed and
- * new version, Update and "Skip this version", then a Details card from the app's catalog entry (description,
+ * new version, Update and "Skip this version" (with the minor "updates itself" choice as a link below them, so it
+ * doesn't read as a third main action), then a Details card from the app's catalog entry (description,
  * publisher, links, winget id). Results of an update are in plain words (Rust translates winget's codes).
  */
 import { diagnosticText, t } from '../i18n/language';
@@ -29,7 +30,10 @@ const TEXT = {
     return t('Skip this version');
   },
   get selfUpdating() {
-    return t('This app updates itself');
+    return t('This app updates itself? Stop listing it');
+  },
+  get selfUpdatingHint() {
+    return t('Hides this app from Updates; it updates through its own updater. You can undo this in Settings.');
   },
   get done() {
     return t('Updated.');
@@ -53,7 +57,7 @@ const TEXT = {
     return t('winget ID');
   },
   get loading() {
-    return t('Loading…');
+    return t('Loading details…');
   },
   get notListed() {
     return t('Not listed');
@@ -107,7 +111,14 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
         <Button disabled={busy || update.isPending || !pkg.available} onClick={() => onSkip(pkg)}>
           {TEXT.skip}
         </Button>
-        <Button disabled={busy || update.isPending} onClick={() => onSelfUpdating(pkg)}>
+      </div>
+      <div class="mt-2 -ml-3">
+        <Button
+          variant="link"
+          tooltip={TEXT.selfUpdatingHint}
+          disabled={busy || update.isPending}
+          onClick={() => onSelfUpdating(pkg)}
+        >
           {TEXT.selfUpdating}
         </Button>
       </div>
@@ -125,10 +136,16 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
 
 type CardProps = { pkg: Package; details: Details | null | undefined; loading: boolean };
 
+/** While the catalog entry loads, each value is a placeholder bar and one status line says so, not "Loading…" thrice. */
 export function DetailsCard({ pkg, details, loading }: CardProps) {
-  const missing = loading ? TEXT.loading : TEXT.notListed;
+  const missing = loading ? <Placeholder /> : TEXT.notListed;
   return (
-    <section class="rounded-card border border-line bg-card p-4">
+    <section class="rounded-card border border-line bg-card p-4" aria-busy={loading}>
+      {loading && (
+        <p class="sr-only" role="status">
+          {TEXT.loading}
+        </p>
+      )}
       {details?.description && <p class="mb-4 line-clamp-4 text-muted select-text">{details.description}</p>}
       <dl class="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
         <Row label={TEXT.publisher}>{details?.publisher ?? <Faint>{missing}</Faint>}</Row>
@@ -152,6 +169,13 @@ function Row({ label, children }: { label: string; children: ComponentChildren }
       <dt class="text-muted">{label}</dt>
       <dd class="min-w-0 truncate">{children}</dd>
     </>
+  );
+}
+
+/** A grey bar where a value will appear (WinUI's loading placeholder). */
+function Placeholder() {
+  return (
+    <span aria-hidden="true" class="inline-block h-3 w-32 animate-pulse rounded-control bg-subtle-hover align-middle" />
   );
 }
 

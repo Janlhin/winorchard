@@ -1,0 +1,174 @@
+//! The System tab's work: finding Topgrade, asking it which tools it can update here (a dry run), previewing one
+//! step and running the steps the user chose. Windows-only. Reading Topgrade's output is in `steps.rs`.
+//! Tauri manages one `Topgrade` for the whole app (see `main.rs`); its commands are in `commands/system.rs`.
+
+pub mod steps;
+
+use std::collections::BTreeSet;
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use specta::Type;
+
+use crate::app_info;
+use steps::{NEVER_RUN, TopgradeStep};
+
+/// Keeps Topgrade's console window from flashing up (Windows' CREATE_NO_WINDOW).
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const BUSY: &str = "Topgrade is already running.";
+
+#[derive(Debug, Serialize, Type)]
+pub struct SystemResult {
+    pub success: bool,
+    pub output: String,
+}
+
+#[derive(Default)]
+pub struct Topgrade {
+    /// Held while Topgrade runs: one Topgrade at a time.
+    running: Mutex<()>,
+    /// The step ids the last dry run offered. Only these may run, so the window can't ask for any other step.
+    offered: Mutex<BTreeSet<String>>,
+}
+
+/// topgrade.exe on PATH, or where winget puts the commands of the apps it installs.
+pub fn locate() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let winget_links = std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("Microsoft/WinGet/Links"));
+    std::env::split_paths(&path)
+        .chain(winget_links)
+        .filter(|directory| directory.is_absolute())
+        .map(|directory| directory.join("topgrade.exe"))
+        .find(|file| file.is_file())
+}
+
+impl Topgrade {
+    /// The tools Topgrade can update on this PC, from a dry run (nothing is changed).
+    pub fn find_steps(&self) -> Result<Vec<TopgradeStep>, String> {
+        let _running = self.running.try_lock().map_err(|_| BUSY)?;
+        let help = run(&["--help"], false)?;
+        let known = steps::known_ids(&help.output);
+        if known.is_empty() {
+            return Err("Could not read the installed Topgrade version’s step list.".into());
+        }
+        let mut args = vec![
+            "--dry-run",
+            "--show-skipped",
+            "--no-ask-retry",
+            "--notify-end",
+            "never",
+            "--disable",
+        ];
+        args.extend(NEVER_RUN);
+        let report = run(&args, true)?;
+        if !report.output.contains("- Summary") {
+            let reason = if report.output.is_empty() {
+                "Topgrade returned no summary.".into()
+            } else {
+                report.output
+            };
+            return Err(reason);
+        }
+        let found = steps::from_summary(&report.output, &known);
+        *self.offered_steps()? = found.iter().filter_map(|step| step.id.clone()).collect();
+        Ok(found)
+    }
+
+    /// Runs one offered step, or with `preview` only lists the commands it would run.
+    pub fn run_step(&self, id: &str, preview: bool) -> Result<SystemResult, String> {
+        let _running = self.running.try_lock().map_err(|_| BUSY)?;
+        if !self.offered_steps()?.contains(id) {
+            return Err("Refresh the System tab and select an available step.".into());
+        }
+        let mode = if preview { "--dry-run" } else { "--yes" };
+        let args = [
+            "--only",
+            id,
+            "--no-ask-retry",
+            "--notify-end",
+            "never",
+            "--disable",
+            "self_update",
+            mode,
+        ];
+        let mut result = run(&args, true)?;
+        if preview && result.success {
+            result.output = planned_commands(&result.output).unwrap_or(result.output);
+        }
+        Ok(result)
+    }
+
+    fn offered_steps(&self) -> Result<std::sync::MutexGuard<'_, BTreeSet<String>>, String> {
+        self.offered
+            .lock()
+            .map_err(|_| "Topgrade step list unavailable.".to_owned())
+    }
+}
+
+/// The commands a dry run lists ("Dry running: …"), one per line; `None` when it lists none.
+fn planned_commands(output: &str) -> Option<String> {
+    let commands: Vec<&str> = output
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Dry running:"))
+        .map(str::trim)
+        .collect();
+    (!commands.is_empty()).then(|| commands.join("\n"))
+}
+
+/// Runs Topgrade and collects what it printed. With `isolated`, an empty config file keeps the user's Topgrade
+/// config from adding its own commands to what WinOrchard asked for.
+fn run(args: &[&str], isolated: bool) -> Result<SystemResult, String> {
+    let executable = locate().ok_or("Topgrade was not found on PATH.")?;
+    let mut command = Command::new(executable);
+    command.args(args);
+    if isolated {
+        command.arg("--config").arg(empty_config()?);
+    }
+    let result = command
+        .env("NO_COLOR", "1")
+        .env("TOPGRADE_NO_SELF_UPGRADE", "true")
+        .stdin(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|error| format!("Could not start Topgrade: {error}"))?;
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    Ok(SystemResult {
+        success: result.status.success(),
+        output: format!("{stdout}\n{stderr}").trim().to_owned(),
+    })
+}
+
+fn empty_config() -> Result<PathBuf, String> {
+    let folder = app_info::data_dir();
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let file = folder.join("winorchard-topgrade.toml");
+    std::fs::write(&file, "# WinOrchard runs only the selected Topgrade steps.\n")
+        .map_err(|error| error.to_string())?;
+    Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_preview_shows_only_the_commands_it_would_run() {
+        let output = "== npm ==\nDry running: npm update -g\nsomething else\n  Dry running: pnpm update -g";
+        assert_eq!(
+            planned_commands(output).as_deref(),
+            Some("npm update -g\npnpm update -g")
+        );
+        assert_eq!(planned_commands("nothing planned"), None);
+    }
+
+    #[test]
+    fn only_offered_steps_can_run() {
+        let topgrade = Topgrade::default();
+        let refused = topgrade.run_step("node", true).unwrap_err();
+        assert!(refused.contains("Refresh the System tab"));
+    }
+}
