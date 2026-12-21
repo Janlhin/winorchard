@@ -85,7 +85,7 @@ function finishedState(outcome: Outcome): Pick<BatchItem, 'state' | 'message'> {
 
 export type BatchControls = {
   batch: Batch;
-  start: (packages: Package[]) => Promise<void>;
+  start: (packages: Package[], elevate: boolean) => Promise<void>;
   stop: () => void;
   /** Forgets a finished batch, so the right pane can show something else. */
   reset: () => void;
@@ -109,9 +109,9 @@ function useBatchState(): BatchControls {
   return useMemo(
     () => ({
       batch,
-      start: async (packages: Package[]) => {
+      start: async (packages: Package[], elevate: boolean) => {
         dispatch({ type: 'prepare', packages });
-        const result = await commands.startBatch(packages);
+        const result = await commands.startBatch(packages, elevate);
         if (result.status === 'error') dispatch({ type: 'reset' });
       },
       stop: () => {

@@ -1,0 +1,61 @@
+/** Persisted preferences and the update-list policy. */
+import type { Package } from '../api/client';
+import type { Language } from '../i18n/language';
+
+export type Preferences = {
+  language: Language;
+  theme: 'system' | 'dark' | 'light';
+  checkOnLaunch: boolean;
+  elevateBatches: boolean;
+  showUnknownVersions: boolean;
+  showSystemTab: boolean;
+  checkAppUpdates: boolean;
+  skipped: Record<string, string>;
+  selfUpdating: string[];
+};
+
+const STORAGE_KEY = 'winorchard.preferences.v1';
+export const DEFAULT_PREFERENCES: Preferences = {
+  language: 'en',
+  theme: 'system',
+  checkOnLaunch: true,
+  elevateBatches: true,
+  showUnknownVersions: true,
+  showSystemTab: true,
+  checkAppUpdates: true,
+  skipped: {},
+  selfUpdating: [],
+};
+
+export function packageKey(pkg: Pick<Package, 'source' | 'id'>): string {
+  return JSON.stringify([pkg.source, pkg.id]);
+}
+
+export function visibleUpdate(pkg: Package, preferences: Preferences): boolean {
+  const key = packageKey(pkg);
+  if (!preferences.showUnknownVersions && pkg.version.toLowerCase() === 'unknown') return false;
+  return !preferences.selfUpdating.includes(key) && preferences.skipped[key] !== pkg.available;
+}
+
+export function readPreferences(): Preferences {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return {
+      language: stored.language === 'zh-CN' ? 'zh-CN' : 'en',
+      theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
+      checkOnLaunch: stored.checkOnLaunch !== false,
+      elevateBatches: stored.elevateBatches !== false,
+      showUnknownVersions: stored.showUnknownVersions !== false,
+      showSystemTab: stored.showSystemTab !== false,
+      checkAppUpdates: stored.checkAppUpdates !== false,
+      skipped: stored.skipped && typeof stored.skipped === 'object' ? stored.skipped : {},
+      selfUpdating: Array.isArray(stored.selfUpdating) ? stored.selfUpdating : [],
+    };
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
+export function savePreferences(preferences: Preferences): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+}

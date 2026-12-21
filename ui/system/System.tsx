@@ -1,0 +1,331 @@
+/** WinUI System tab: tool selection on the left, step preview and results on the right. */
+import { diagnosticText, t } from '../i18n/language';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { useRef, useState } from 'preact/hooks';
+import {
+  useInstallPackage,
+  useRunTopgradeSteps,
+  useStepPreview,
+  useTopgradeAvailable,
+  useTopgradeSteps,
+} from '../api/queries';
+import type { SystemResult, TopgradeStep } from '../bindings';
+import { Button } from '../components/Button';
+import { Glyph } from '../components/Glyph';
+
+const TEXT = {
+  get scan() {
+    return t('Look for tools again');
+  },
+  get checking() {
+    return t('Looking for tools…');
+  },
+  get run() {
+    return t('Run steps');
+  },
+  get runOne() {
+    return t('Run this step');
+  },
+  get cancel() {
+    return t('Cancel');
+  },
+  get stop() {
+    return t('Stop after this step');
+  },
+  get stopping() {
+    return t('Stopping after this step…');
+  },
+  get plan() {
+    return t('System updates');
+  },
+  get empty() {
+    return t('Choose the tools to update, or select a tool to see what it runs.');
+  },
+  get none() {
+    return t('No available Topgrade steps were found.');
+  },
+  get preview() {
+    return t('What it runs');
+  },
+  get log() {
+    return t('Log');
+  },
+  get preparing() {
+    return t('Preparing preview…');
+  },
+  get setup() {
+    return t('Update everything else with Topgrade');
+  },
+  get setupDescription() {
+    return t('Topgrade can update tools such as Scoop, npm, pip, Rust, and WSL.');
+  },
+  get install() {
+    return t('Install Topgrade');
+  },
+  get installing() {
+    return t('Installing Topgrade…');
+  },
+  get learn() {
+    return t('Learn more');
+  },
+  get confirmation() {
+    return t('Run the selected updates on this PC?');
+  },
+  get running() {
+    return t('Running selected steps…');
+  },
+  get done() {
+    return t('Completed');
+  },
+  get failed() {
+    return t('Failed');
+  },
+};
+
+export function useSystem(active: boolean) {
+  const availability = useTopgradeAvailable(active);
+  const steps = useTopgradeSteps(active && availability.data === true);
+  const [disabled, setDisabled] = useState<string[]>([]);
+  const [selected, setSelected] = useState<TopgradeStep | null>(null);
+  const [confirm, setConfirm] = useState<string[]>([]);
+  const stop = useRef(false);
+  const [stopping, setStopping] = useState(false);
+  const run = useRunTopgradeSteps(stop);
+  const preview = useStepPreview(
+    active && !steps.isFetching && !run.isPending && confirm.length === 0 ? selected?.id : undefined,
+  );
+  const install = useInstallPackage();
+
+  const rows = steps.data ?? [];
+  const checked = rows.flatMap((step) => (step.id && !disabled.includes(step.id) ? [step.id] : []));
+
+  function toggle(id: string) {
+    setDisabled((previous) => (previous.includes(id) ? previous.filter((key) => key !== id) : [...previous, id]));
+  }
+
+  function refresh() {
+    setSelected(null);
+    setConfirm([]);
+    if (availability.data) void steps.refetch();
+    else void availability.refetch();
+  }
+
+  function start() {
+    if (!confirm.length || run.isPending) return;
+    stop.current = false;
+    setStopping(false);
+    run.mutate(confirm);
+    setConfirm([]);
+  }
+
+  function cancelAfterStep() {
+    stop.current = true;
+    setStopping(true);
+  }
+
+  function installTopgrade() {
+    install.mutate(
+      { id: 'topgrade-rs.topgrade', name: 'Topgrade', source: 'winget', version: 'Unknown', available: null },
+      {
+        onSuccess: (outcome) => {
+          if (outcome.success) void availability.refetch();
+        },
+      },
+    );
+  }
+
+  return {
+    availability,
+    steps,
+    rows,
+    checked,
+    selected,
+    setSelected,
+    confirm,
+    setConfirm,
+    run,
+    preview,
+    stopping,
+    toggle,
+    refresh,
+    start,
+    cancelAfterStep,
+    install,
+    installTopgrade,
+  };
+}
+
+type State = ReturnType<typeof useSystem>;
+
+export function SystemList({ state, busy }: { state: State; busy: boolean }) {
+  const { rows, checked, selected, setSelected, setConfirm, steps, availability, run, preview } = state;
+  const blocked = busy || steps.isFetching || preview.isFetching;
+  return (
+    <section class="flex min-h-0 grow flex-col">
+      <div class="flex items-center gap-2 px-3 py-3">
+        <span class="grow text-sm text-muted" role="status">
+          {steps.isFetching || availability.isFetching ? TEXT.checking : t('{0} selected', checked.length)}
+        </span>
+        <Button square label={TEXT.scan} disabled={blocked || availability.isFetching} onClick={state.refresh}>
+          <Glyph name="refresh" size={14} />
+        </Button>
+        {run.isPending ? (
+          <Button disabled={state.stopping} onClick={state.cancelAfterStep}>
+            {TEXT.stop}
+          </Button>
+        ) : (
+          <Button variant="accent" disabled={blocked || checked.length === 0} onClick={() => setConfirm(checked)}>
+            {TEXT.run}
+          </Button>
+        )}
+      </div>
+      <ul class="min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={t('Topgrade tools')}>
+        {rows.map((step) => (
+          <li key={step.id ?? step.name} class="flex items-center gap-2 px-2 py-0.5">
+            <button
+              type="button"
+              aria-pressed={selected?.name === step.name}
+              class="flex min-w-0 grow items-center gap-3 rounded-control p-2 text-left hover:bg-subtle-hover aria-pressed:bg-subtle-selected"
+              onClick={() => setSelected(step)}
+            >
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-control bg-control">
+                <Glyph name="settings" size={16} />
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate">{step.name}</span>
+                <span class="block text-xs text-muted">{t(step.status)}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-label={t('Include {0}', step.name)}
+              aria-checked={!!step.id && checked.includes(step.id)}
+              disabled={!step.id || run.isPending}
+              class="flex h-5 w-10 shrink-0 items-center rounded-full border border-control-line bg-control px-1 aria-checked:justify-end aria-checked:bg-accent aria-checked:text-on-accent disabled:opacity-40"
+              onClick={() => {
+                if (step.id) state.toggle(step.id);
+              }}
+            >
+              <span class="size-3 rounded-full bg-current" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
+  const { selected, preview, run, steps, availability } = state;
+  if (availability.data === false) return <Setup state={state} busy={busy} />;
+  return (
+    <section class="p-8">
+      {selected ? (
+        <header class="mb-5 flex items-center gap-4">
+          <span class="flex size-16 items-center justify-center rounded-card bg-control">
+            <Glyph name="settings" size={30} />
+          </span>
+          <div>
+            <h1 class="text-xl font-semibold">{selected.name}</h1>
+            <p class="text-muted">{t(selected.status)}</p>
+          </div>
+        </header>
+      ) : (
+        <>
+          <h1 class="mb-2 text-xl font-semibold">{TEXT.plan}</h1>
+          <p class="mb-4 text-muted">{steps.isSuccess && state.rows.length === 0 ? TEXT.none : TEXT.empty}</p>
+        </>
+      )}
+      {steps.isError && (
+        <pre role="alert" class="mb-4 whitespace-pre-wrap text-critical">
+          {diagnosticText(steps.error.message)}
+        </pre>
+      )}
+      {selected?.id ? (
+        <Button
+          variant="accent"
+          disabled={busy || steps.isFetching || preview.isFetching}
+          onClick={() => state.setConfirm([selected.id!])}
+        >
+          {TEXT.runOne}
+        </Button>
+      ) : (
+        !selected && (
+          <Button
+            variant="accent"
+            disabled={busy || steps.isFetching || !state.checked.length}
+            onClick={() => state.setConfirm(state.checked)}
+          >
+            {TEXT.run}
+          </Button>
+        )
+      )}
+      {state.confirm.length > 0 && (
+        <div class="mt-4 rounded-card border border-line bg-card p-4">
+          <p class="mb-3">{TEXT.confirmation}</p>
+          <div class="flex gap-2">
+            <Button variant="accent" disabled={busy || preview.isFetching} onClick={state.start}>
+              {TEXT.run}
+            </Button>
+            <Button onClick={() => state.setConfirm([])}>{TEXT.cancel}</Button>
+          </div>
+        </div>
+      )}
+      {selected?.id && (
+        <div class="mt-5">
+          <h2 class="font-semibold">{TEXT.preview}</h2>
+          <pre role="status" class="mt-2 whitespace-pre-wrap break-all text-xs text-muted select-text">
+            {preview.isFetching ? TEXT.preparing : (preview.error?.message ?? preview.data?.output)}
+          </pre>
+        </div>
+      )}
+      <h2 class="mt-5 font-semibold">{TEXT.log}</h2>
+      {run.isPending && <p role="status">{state.stopping ? TEXT.stopping : TEXT.running}</p>}
+      {run.isError && (
+        <p role="alert" class="text-critical">
+          {diagnosticText(run.error.message)}
+        </p>
+      )}
+      {run.data?.map((result) => (
+        <Log
+          key={result.id}
+          result={result}
+          label={state.rows.find((step) => step.id === result.id)?.name ?? result.id}
+        />
+      ))}
+    </section>
+  );
+}
+
+function Setup({ state, busy }: { state: State; busy: boolean }) {
+  return (
+    <div class="m-auto max-w-112 space-y-4 p-8">
+      <Glyph name="settings" size={42} />
+      <h1 class="text-xl font-semibold">{TEXT.setup}</h1>
+      <p class="text-muted">{TEXT.setupDescription}</p>
+      <div class="flex gap-3">
+        <Button variant="accent" disabled={busy || state.install.isPending} onClick={state.installTopgrade}>
+          {state.install.isPending ? TEXT.installing : TEXT.install}
+        </Button>
+        <Button onClick={() => openUrl('https://github.com/topgrade-rs/topgrade')}>{TEXT.learn}</Button>
+      </div>
+      {(state.install.error || state.install.data?.success === false) && (
+        <p role="alert" class="text-critical">
+          {diagnosticText(state.install.error?.message ?? state.install.data?.message ?? '')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Log({ result, label }: { result: SystemResult; label: string }) {
+  return (
+    <details class="mt-2 rounded-card border border-line bg-card p-3">
+      <summary>
+        {label} · {result.success ? TEXT.done : TEXT.failed}
+      </summary>
+      <pre class="mt-2 whitespace-pre-wrap break-all text-xs select-text">{result.output}</pre>
+    </details>
+  );
+}

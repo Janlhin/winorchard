@@ -16,8 +16,9 @@ pub fn start_batch(
     app: AppHandle,
     control: State<'_, Arc<BatchControl>>,
     packages: Vec<Package>,
+    elevate: bool,
 ) -> Result<(), String> {
-    batch::start(app, Arc::clone(&control), packages)
+    batch::start(app, Arc::clone(&control), packages, elevate)
 }
 
 /// Stops after the app that is updating now; an installer that already started is never cut off.
@@ -31,5 +32,8 @@ pub fn stop_batch(control: State<'_, Arc<BatchControl>>) {
 #[tauri::command]
 #[specta::specta]
 pub fn interrupted_batch() -> Vec<PendingApp> {
+    if super::developer::sample_active() {
+        return Vec::new();
+    }
     pending::load(&pending::default_file())
 }

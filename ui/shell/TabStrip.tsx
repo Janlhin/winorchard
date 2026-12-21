@@ -1,3 +1,4 @@
+import { t } from '../i18n/language';
 /**
  * The tabs above the list (Updates, Discover, System), drawn like WinUI's SelectorBar: plain text, with a short
  * accent bar under the selected one. Arrow keys move between tabs, as they do in WinUI.
@@ -5,16 +6,31 @@
 export type Tab = 'updates' | 'discover' | 'system';
 
 const TEXT: Record<Tab, string> = {
-  updates: 'Updates',
-  discover: 'Discover',
-  system: 'System',
+  get updates() {
+    return t('Updates');
+  },
+  get discover() {
+    return t('Discover');
+  },
+  get system() {
+    return t('System');
+  },
 };
 
 const TABS: Tab[] = ['updates', 'discover', 'system'];
 
-export function TabStrip({ current, onChange }: { current: Tab; onChange: (tab: Tab) => void }) {
+export function TabStrip({
+  current,
+  onChange,
+  showSystem,
+}: {
+  current: Tab;
+  onChange: (tab: Tab) => void;
+  showSystem: boolean;
+}) {
+  const tabs = showSystem ? TABS : TABS.filter((tab) => tab !== 'system');
   const moveBy = (step: number) => {
-    const next = TABS[(TABS.indexOf(current) + step + TABS.length) % TABS.length];
+    const next = tabs[(tabs.indexOf(current) + step + tabs.length) % tabs.length];
     onChange(next);
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -24,7 +40,7 @@ export function TabStrip({ current, onChange }: { current: Tab; onChange: (tab: 
 
   return (
     <div role="tablist" class="flex gap-1 px-2 pt-1" onKeyDown={onKeyDown}>
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <TabButton key={tab} tab={tab} selected={tab === current} onSelect={() => onChange(tab)} />
       ))}
     </div>

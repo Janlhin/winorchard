@@ -3,20 +3,42 @@
  * window buttons, and minimize, maximize and close at Windows' sizes (46 × 32). The empty space drags the window
  * and a double-click there maximizes it (Tauri's `data-tauri-drag-region`).
  */
+import { t } from '../i18n/language';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useState } from 'preact/hooks';
 import { Glyph, type GlyphName } from '../components/Glyph';
 
 const TEXT = {
   title: 'WinOrchard',
-  settings: 'Settings',
-  minimize: 'Minimize',
-  maximize: 'Maximize',
-  restore: 'Restore down',
-  close: 'Close',
+  get restartUpdate() {
+    return t('Update available');
+  },
+  get settings() {
+    return t('Settings');
+  },
+  get minimize() {
+    return t('Minimize');
+  },
+  get maximize() {
+    return t('Maximize');
+  },
+  get restore() {
+    return t('Restore down');
+  },
+  get close() {
+    return t('Close');
+  },
 };
 
-export function TitleBar({ onSettings }: { onSettings: () => void }) {
+export function TitleBar({
+  onSettings,
+  restart,
+  restartDisabled,
+}: {
+  onSettings: () => void;
+  restart?: () => void;
+  restartDisabled: boolean;
+}) {
   const maximized = useMaximized();
   const appWindow = getCurrentWindow();
 
@@ -24,6 +46,16 @@ export function TitleBar({ onSettings }: { onSettings: () => void }) {
     <header class="flex h-8 shrink-0 items-stretch" data-tauri-drag-region>
       <span class="pointer-events-none flex items-center pl-4 text-xs">{TEXT.title}</span>
       <span class="grow" data-tauri-drag-region />
+      {restart && (
+        <button
+          type="button"
+          disabled={restartDisabled}
+          onClick={restart}
+          class="px-2 text-xs text-accent hover:bg-subtle-hover disabled:opacity-40"
+        >
+          {TEXT.restartUpdate}
+        </button>
+      )}
       <CaptionButton glyph="settings" label={TEXT.settings} onClick={onSettings} glyphSize={16} />
       <CaptionButton glyph="minimize" label={TEXT.minimize} onClick={() => appWindow.minimize()} />
       <CaptionButton

@@ -4,32 +4,84 @@
  * (WinUI's content layer). The right pane shows the batch while one runs or after it ends, several selected apps as
  * a batch to start, or one app's details.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { setLanguage, t } from './i18n/language';
+import { useIsMutating } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Package } from './api/client';
-import { useUpdates } from './api/queries';
+import { useInstalledIcons, useUpdates } from './api/queries';
 import { BatchView } from './batch/BatchView';
 import { isBusy, useBatch } from './batch/useBatch';
 import { commands } from './bindings';
+import { DiscoverDetail, DiscoverList, useDiscover } from './discover/Discover';
+import { useAppUpdate } from './settings/useAppUpdate';
+import { Settings } from './settings/Settings';
+import { packageKey, readPreferences, savePreferences, visibleUpdate } from './settings/preferences';
 import { TabStrip, type Tab } from './shell/TabStrip';
+import { SystemDetail, SystemList, useSystem } from './system/System';
 import { TitleBar } from './shell/TitleBar';
 import { clickSelection, EMPTY_SELECTION, keepListed, type Modifiers, type Selection } from './updates/selection';
 import { UpdateDetail } from './updates/UpdateDetail';
 import { UpdateList } from './updates/UpdateList';
 
-const TEXT = {
-  notYet: 'This part of WinOrchard is still being moved to the new version.',
-};
-
 /** The left pane's width, as in the WinUI version. */
 const LIST_WIDTH = 360;
 
 export function App() {
+  const discover = useDiscover();
+  const mutations = useIsMutating();
+  const appUpdate = useAppUpdate();
+  const startupUpdater = useState(() => readPreferences().checkAppUpdates)[0];
   const [tab, setTab] = useState<Tab>('updates');
   const updates = useUpdates();
-  const packages = updates.data ?? [];
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [preferences, setPreferences] = useState(readPreferences);
+  setLanguage(preferences.language);
+  const system = useSystem(tab === 'system' && preferences.showSystemTab && !settingsOpen);
+  const packages = useMemo(
+    () => (updates.data ?? []).filter((pkg) => visibleUpdate(pkg, preferences)),
+    [updates.data, preferences],
+  );
+
+  useEffect(() => {
+    if (startupUpdater && appUpdate.enabled) void appUpdate.download();
+  }, []);
+
+  useEffect(() => {
+    const windowsTheme = matchMedia('(prefers-color-scheme: light)');
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        preferences.theme === 'system' ? (windowsTheme.matches ? 'light' : 'dark') : preferences.theme;
+    };
+    apply();
+    if (preferences.theme === 'system') windowsTheme.addEventListener('change', apply);
+    return () => windowsTheme.removeEventListener('change', apply);
+  }, [preferences.theme]);
+
+  useEffect(() => {
+    if (!preferences.showSystemTab && tab === 'system') setTab('updates');
+  }, [preferences.showSystemTab, tab]);
+
+  useEffect(() => {
+    document.documentElement.lang = preferences.language;
+    savePreferences(preferences);
+  }, [preferences]);
+  const icons = useInstalledIcons(packages).data;
   const { batch, start, reset } = useBatch();
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const interrupted = useInterruptedBatch(packages, setSelection);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const resetSelections = () => {
+      discover.setSelected(null);
+      system.setSelected(null);
+      system.setConfirm([]);
+      setSelection(EMPTY_SELECTION);
+      reset();
+    };
+    window.addEventListener('winorchard:sample-mode', resetSelections);
+    return () => window.removeEventListener('winorchard:sample-mode', resetSelections);
+  }, [reset]);
 
   // After a refresh, apps that were updated leave the list, and the selection.
   useEffect(
@@ -57,7 +109,7 @@ export function App() {
   };
   const updateAll = (all: Package[]) => {
     setSelection({ ids: all.map((p) => p.id), anchor: null });
-    start(all);
+    start(all, preferences.elevateBatches);
   };
 
   const selected = packages.filter((p) => selection.ids.includes(p.id));
@@ -65,22 +117,66 @@ export function App() {
 
   return (
     <div class="flex h-full flex-col">
-      <TitleBar onSettings={() => undefined} />
-      <div class="grid min-h-0 grow" style={{ gridTemplateColumns: `${LIST_WIDTH}px 1fr` }}>
+      <TitleBar
+        restart={appUpdate.ready ? appUpdate.install : undefined}
+        restartDisabled={isBusy(batch) || mutations > 0 || appUpdate.status === 'installing'}
+        onSettings={() => setSettingsOpen((open) => !open)}
+      />
+      {import.meta.env.DEV && (
+        <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
+          {t('Sample data is on. Updates and installs are simulated.')}
+        </p>
+      )}
+      {settingsOpen && (
+        <Settings
+          appUpdate={appUpdate}
+          busy={isBusy(batch) || mutations > 0}
+          preferences={preferences}
+          onChange={setPreferences}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      <div class={settingsOpen ? 'hidden' : 'grid min-h-0 grow'} style={{ gridTemplateColumns: `${LIST_WIDTH}px 1fr` }}>
         <aside class="flex min-h-0 flex-col">
-          <TabStrip current={tab} onChange={setTab} />
+          <TabStrip current={tab} onChange={setTab} showSystem={preferences.showSystemTab} />
+          {tab === 'system' && <SystemList state={system} busy={isBusy(batch) || mutations > 0} />}
+          {tab === 'discover' && <DiscoverList state={discover} />}
           {tab === 'updates' ? (
-            <UpdateList selectedIds={selection.ids} onClick={select} onUpdateAll={updateAll} busy={isBusy(batch)} />
-          ) : (
-            <p class="p-4 text-muted">{TEXT.notYet}</p>
-          )}
+            <UpdateList
+              packages={packages}
+              icons={icons}
+              selectedIds={selection.ids}
+              onClick={select}
+              onUpdateAll={updateAll}
+              busy={isBusy(batch) || mutations > 0}
+            />
+          ) : null}
         </aside>
         <main class="flex min-h-0 flex-col overflow-y-auto rounded-tl-card border-t border-l border-line bg-layer">
+          {tab === 'system' && <SystemDetail state={system} busy={isBusy(batch) || mutations > 0} />}
+          {tab === 'discover' && <DiscoverDetail state={discover} busy={isBusy(batch) || mutations > 0} />}
           {tab === 'updates' &&
             (showBatch ? (
-              <BatchView selected={selected} interrupted={interrupted} />
+              <BatchView selected={selected} interrupted={interrupted} elevate={preferences.elevateBatches} />
             ) : (
-              <UpdateDetail pkg={selected[0] ?? null} />
+              <UpdateDetail
+                pkg={selected[0] ?? null}
+                icon={icons?.[selected[0]?.id.toLowerCase()]}
+                busy={mutations > 0}
+                onSkip={(pkg) => {
+                  if (pkg.available)
+                    setPreferences((current) => ({
+                      ...current,
+                      skipped: { ...current.skipped, [packageKey(pkg)]: pkg.available! },
+                    }));
+                }}
+                onSelfUpdating={(pkg) =>
+                  setPreferences((current) => ({
+                    ...current,
+                    selfUpdating: [...current.selfUpdating, packageKey(pkg)],
+                  }))
+                }
+              />
             ))}
         </main>
       </div>

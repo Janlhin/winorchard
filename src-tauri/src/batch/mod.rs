@@ -67,21 +67,65 @@ pub enum BatchEvent {
 }
 
 /// Starts a batch on its own thread. Fails if one is already running.
-pub fn start(app: AppHandle, control: Arc<BatchControl>, packages: Vec<Package>) -> Result<(), String> {
+pub fn start(app: AppHandle, control: Arc<BatchControl>, packages: Vec<Package>, elevate: bool) -> Result<(), String> {
     if control.running.swap(true, Ordering::SeqCst) {
         return Err("A batch is already running.".into());
     }
     control.stop.store(false, Ordering::SeqCst);
+    let sample = crate::commands::developer::sample_active()
+        || packages.iter().any(|pkg| pkg.id.starts_with("WinOrchard.Sample."));
     std::thread::spawn(move || {
-        run(&app, &control, order::sort(packages));
+        if sample {
+            run_sample(&app, &control, &packages);
+            control.running.store(false, Ordering::SeqCst);
+            return;
+        }
+        run(&app, &control, order::sort(packages), elevate);
         control.running.store(false, Ordering::SeqCst);
     });
     Ok(())
 }
 
-fn run(app: &AppHandle, control: &BatchControl, packages: Vec<Package>) {
+fn run_sample(app: &AppHandle, control: &BatchControl, packages: &[Package]) {
+    emit(
+        app,
+        BatchEvent::Started {
+            order: packages.iter().map(|pkg| pkg.id.clone()).collect(),
+            asking_for_admin: false,
+        },
+    );
+    let mut completed = 0;
+    for pkg in packages {
+        if control.stop.load(Ordering::SeqCst) {
+            break;
+        }
+        emit(app, BatchEvent::ItemStarted { id: pkg.id.clone() });
+        std::thread::sleep(std::time::Duration::from_millis(180));
+        emit(
+            app,
+            BatchEvent::ItemFinished {
+                id: pkg.id.clone(),
+                outcome: crate::commands::developer::sample_action(&pkg.id, true),
+            },
+        );
+        completed += 1;
+    }
+    emit(
+        app,
+        BatchEvent::Finished {
+            stopped: completed < packages.len(),
+            not_started: packages[completed..].iter().map(|pkg| pkg.id.clone()).collect(),
+        },
+    );
+}
+
+fn run(app: &AppHandle, control: &BatchControl, packages: Vec<Package>, elevate: bool) {
     let pending_file = pending::default_file();
-    let for_helper: Vec<Package> = packages.iter().filter(|p| wants_helper(p)).cloned().collect();
+    let for_helper: Vec<Package> = packages
+        .iter()
+        .filter(|p| elevate && wants_helper(p))
+        .cloned()
+        .collect();
     let asking_for_admin = cfg!(windows) && for_helper.len() >= MIN_APPS_FOR_HELPER;
     debug::log(&format!("Batch of {} apps started", packages.len()));
     emit(

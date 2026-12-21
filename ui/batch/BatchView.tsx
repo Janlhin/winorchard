@@ -3,6 +3,7 @@
  * that follows progress ("Updating 3 of 8…", "8 apps updated"), a progress bar, a notice when something needs
  * attention, the buttons, and every app with its own state. The batch itself is in useBatch.tsx.
  */
+import { diagnosticText, t } from '../i18n/language';
 import type { Package } from '../api/client';
 import { AppIcon } from '../components/AppIcon';
 import { Button } from '../components/Button';
@@ -12,40 +13,76 @@ import { versionText } from '../updates/versions';
 import { isBusy, useBatch, type Batch, type BatchItem, type ItemState } from './useBatch';
 
 const TEXT = {
-  selected: (n: number) => `${n} apps selected`,
-  ready: 'Updated one after another, with one Windows prompt for all. Runtimes go last.',
-  update: (n: number) => `Update ${n} apps`,
-  asking: 'Waiting for permission…',
-  askingHint: 'Click Yes in the Windows prompt once to update these apps without asking again.',
-  updating: (i: number, n: number) => `Updating ${i} of ${n}…`,
-  oneAtATime: 'Apps are updated one at a time.',
-  stopping: 'Stopping after the app that is updating now…',
-  stop: 'Stop',
-  allDone: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'} updated`,
-  someFailed: (ok: number, failed: number) => `${ok} updated · ${failed} failed`,
-  stoppedBefore: (n: number) => `Stopped before ${n} apps.`,
-  retry: (n: number) => `Retry failed (${n})`,
-  declinedTitle: 'No administrator access',
-  declinedMessage:
-    'The Windows prompt was declined or closed, so each app that needs it will ask on its own. To get one prompt for all, press Stop and start the batch again.',
-  restartTitle: (n: number) => (n === 1 ? '1 app needs a restart' : `${n} apps need a restart`),
-  restartMessage: 'Restart your PC when it suits you to finish updating them.',
-  interruptedTitle: "The last batch didn't finish",
+  selected: (n: number) => t('{0} apps selected', n),
+  get ready() {
+    return t('Updated one after another, with one Windows prompt for all. Runtimes go last.');
+  },
+  update: (n: number) => t('Update {0} apps', n),
+  get asking() {
+    return t('Waiting for permission…');
+  },
+  get askingHint() {
+    return t('Click Yes in the Windows prompt once to update these apps without asking again.');
+  },
+  updating: (i: number, n: number) => t('Updating {0} of {1}…', i, n),
+  get oneAtATime() {
+    return t('Apps are updated one at a time.');
+  },
+  get stopping() {
+    return t('Stopping after the app that is updating now…');
+  },
+  get stop() {
+    return t('Stop');
+  },
+  allDone: (n: number) => (n === 1 ? t('1 app updated') : t('{0} apps updated', n)),
+  someFailed: (ok: number, failed: number) => t('{0} updated · {1} failed', ok, failed),
+  stoppedBefore: (n: number) => t('Stopped before {0} apps.', n),
+  retry: (n: number) => t('Retry failed ({0})', n),
+  get declinedTitle() {
+    return t('No administrator access');
+  },
+  get declinedMessage() {
+    return t(
+      'The Windows prompt was declined or closed, so each app that needs it will ask on its own. To get one prompt for all, press Stop and start the batch again.',
+    );
+  },
+  restartTitle: (n: number) => (n === 1 ? t('1 app needs a restart') : t('{0} apps need a restart', n)),
+  get restartMessage() {
+    return t('Restart your PC when it suits you to finish updating them.');
+  },
+  get interruptedTitle() {
+    return t("The last batch didn't finish");
+  },
   interruptedMessage: (n: number) =>
-    `WinOrchard was closed while updating, probably by an installer that replaces files WinOrchard uses. The ${n} apps it didn't get to are selected: press Update to carry on.`,
+    t(
+      "WinOrchard was closed while updating, probably by an installer that replaces files WinOrchard uses. The {0} apps it didn't get to are selected: press Update to carry on.",
+      n,
+    ),
   state: {
-    waiting: 'Waiting',
-    running: 'Updating…',
-    done: 'Updated',
-    restart: 'Restart needed',
-    failed: 'Failed',
-    notStarted: 'Not started',
+    get waiting() {
+      return t('Waiting');
+    },
+    get running() {
+      return t('Updating…');
+    },
+    get done() {
+      return t('Updated');
+    },
+    get restart() {
+      return t('Restart needed');
+    },
+    get failed() {
+      return t('Failed');
+    },
+    get notStarted() {
+      return t('Not started');
+    },
   } satisfies Record<ItemState, string>,
 };
 
-type Props = { selected: Package[]; interrupted: boolean };
+type Props = { selected: Package[]; interrupted: boolean; elevate: boolean };
 
-export function BatchView({ selected, interrupted }: Props) {
+export function BatchView({ selected, interrupted, elevate }: Props) {
   const { batch, start, stop } = useBatch();
   const showingBatch = batch.phase !== 'idle';
   const items: BatchItem[] = showingBatch
@@ -73,7 +110,7 @@ export function BatchView({ selected, interrupted }: Props) {
 
       <div class="mt-4 flex gap-3">
         {!showingBatch && (
-          <Button variant="accent" onClick={() => start(selected)}>
+          <Button variant="accent" onClick={() => start(selected, elevate)}>
             {TEXT.update(items.length)}
           </Button>
         )}
@@ -83,7 +120,15 @@ export function BatchView({ selected, interrupted }: Props) {
           </Button>
         )}
         {batch.phase === 'finished' && failed.length > 0 && (
-          <Button variant="accent" onClick={() => start(failed.map((item) => item.pkg))}>
+          <Button
+            variant="accent"
+            onClick={() =>
+              start(
+                failed.map((item) => item.pkg),
+                elevate,
+              )
+            }
+          >
             {TEXT.retry(failed.length)}
           </Button>
         )}
@@ -177,7 +222,7 @@ function Row({ item }: { item: BatchItem }) {
       <div class="min-w-0 grow">
         <p class="truncate">{item.pkg.name}</p>
         <p class="truncate text-xs text-muted">{`${versionText(item.pkg.version)}  →  ${item.pkg.available ?? ''}`}</p>
-        {item.message && <p class="mt-1 text-xs text-critical select-text">{item.message}</p>}
+        {item.message && <p class="mt-1 text-xs text-critical select-text">{diagnosticText(item.message)}</p>}
       </div>
       <span class={`flex shrink-0 items-center gap-2 pt-[6px] text-sm ${look.color}`}>
         {look.glyph ? <Glyph name={look.glyph} size={14} /> : <Spinner />}

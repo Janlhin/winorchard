@@ -14,6 +14,10 @@ async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
 }
 
 export const api = {
+  installedIcons: (names: Record<string, string>) => unwrap(commands.installedIcons(names)),
+  topgradeAvailable: () => commands.topgradeAvailable(),
+  topgradeSteps: () => unwrap(commands.topgradeSteps()),
+  runTopgradeStep: (id: string, preview: boolean) => unwrap(commands.runTopgradeStep(id, preview)),
   listUpdates: () => unwrap(commands.listUpdates()),
   searchPackages: (query: string) => unwrap(commands.searchPackages(query)),
   updatePackage: (id: string, source: string) => unwrap(commands.updatePackage(id, source)),

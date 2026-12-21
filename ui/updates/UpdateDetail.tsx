@@ -3,6 +3,7 @@
  * new version, Update and "Skip this version", then a Details card from the app's catalog entry (description,
  * publisher, links, winget id). Results of an update are in plain words (Rust translates winget's codes).
  */
+import { diagnosticText, t } from '../i18n/language';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { ComponentChildren } from 'preact';
 import type { Details, Package } from '../api/client';
@@ -12,33 +13,72 @@ import { Button } from '../components/Button';
 import { versionText } from './versions';
 
 const TEXT = {
-  installed: 'Installed',
-  available: 'Available',
-  update: 'Update',
-  updating: 'Updating…',
-  skip: 'Skip this version',
-  skipSoon: 'Skipping versions comes with Settings in the Tauri version.',
-  done: 'Updated.',
-  restart: 'Updated. Restart Windows to finish.',
-  details: 'Details',
-  publisher: 'Publisher',
-  website: 'Website',
-  releaseNotes: 'Release notes',
-  wingetId: 'winget ID',
-  loading: 'Loading…',
-  notListed: 'Not listed',
-  empty: "Select an app to see what's new, or update everything at once.",
+  get installed() {
+    return t('Installed');
+  },
+  get available() {
+    return t('Available');
+  },
+  get update() {
+    return t('Update');
+  },
+  get updating() {
+    return t('Updating…');
+  },
+  get skip() {
+    return t('Skip this version');
+  },
+  get selfUpdating() {
+    return t('This app updates itself');
+  },
+  get done() {
+    return t('Updated.');
+  },
+  get restart() {
+    return t('Updated. Restart Windows to finish.');
+  },
+  get details() {
+    return t('Details');
+  },
+  get publisher() {
+    return t('Publisher');
+  },
+  get website() {
+    return t('Website');
+  },
+  get releaseNotes() {
+    return t('Release notes');
+  },
+  get wingetId() {
+    return t('winget ID');
+  },
+  get loading() {
+    return t('Loading…');
+  },
+  get notListed() {
+    return t('Not listed');
+  },
+  get empty() {
+    return t("Select an app to see what's new, or update everything at once.");
+  },
 };
 
-export function UpdateDetail({ pkg }: { pkg: Package | null }) {
+type Actions = {
+  busy?: boolean;
+  icon?: string;
+  onSkip: (pkg: Package) => void;
+  onSelfUpdating: (pkg: Package) => void;
+};
+
+export function UpdateDetail({ pkg, ...actions }: { pkg: Package | null } & Actions) {
   if (!pkg) {
     return <p class="m-auto max-w-72 text-center text-muted">{TEXT.empty}</p>;
   }
-  return <Detail key={pkg.id} pkg={pkg} />;
+  return <Detail key={pkg.id} pkg={pkg} {...actions} />;
 }
 
 /** Keyed by app id, so the result of one app's update doesn't show on the next app. */
-function Detail({ pkg }: { pkg: Package }) {
+function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & Actions) {
   const update = useUpdatePackage();
   const details = usePackageDetails(pkg);
   const publisher = details.data?.publisher;
@@ -46,7 +86,7 @@ function Detail({ pkg }: { pkg: Package }) {
   return (
     <article class="flex flex-col p-8 pt-4">
       <header class="flex items-center gap-4">
-        <AppIcon name={pkg.name} id={pkg.id} size={64} />
+        <AppIcon name={pkg.name} id={pkg.id} size={64} icon={icon} />
         <div class="min-w-0">
           <h1 class="truncate text-[28px] leading-9 font-semibold">{pkg.name}</h1>
           {publisher && <p class="truncate text-muted">{publisher}</p>}
@@ -61,11 +101,14 @@ function Detail({ pkg }: { pkg: Package }) {
       </dl>
 
       <div class="mt-6 flex gap-3">
-        <Button variant="accent" minWidth={120} disabled={update.isPending} onClick={() => update.mutate(pkg)}>
+        <Button variant="accent" minWidth={120} disabled={busy || update.isPending} onClick={() => update.mutate(pkg)}>
           {update.isPending ? TEXT.updating : TEXT.update}
         </Button>
-        <Button disabled tooltip={TEXT.skipSoon}>
+        <Button disabled={busy || update.isPending || !pkg.available} onClick={() => onSkip(pkg)}>
           {TEXT.skip}
+        </Button>
+        <Button disabled={busy || update.isPending} onClick={() => onSelfUpdating(pkg)}>
+          {TEXT.selfUpdating}
         </Button>
       </div>
 
@@ -82,7 +125,7 @@ function Detail({ pkg }: { pkg: Package }) {
 
 type CardProps = { pkg: Package; details: Details | null | undefined; loading: boolean };
 
-function DetailsCard({ pkg, details, loading }: CardProps) {
+export function DetailsCard({ pkg, details, loading }: CardProps) {
   const missing = loading ? TEXT.loading : TEXT.notListed;
   return (
     <section class="rounded-card border border-line bg-card p-4">
@@ -129,7 +172,7 @@ function Link({ url, children }: { url: string | null | undefined; children: Com
 }
 
 function Result({ success, restart, message }: { success: boolean; restart: boolean; message: string }) {
-  const text = success ? (restart ? TEXT.restart : TEXT.done) : message;
+  const text = success ? (restart ? TEXT.restart : TEXT.done) : diagnosticText(message);
   const color = success ? 'text-success' : 'text-critical';
   return (
     <p role="status" class={`mt-4 rounded-card border border-line bg-card p-3 ${color} select-text`}>

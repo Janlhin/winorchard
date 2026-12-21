@@ -78,3 +78,26 @@ body {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Light appearance uses opaque window color over the dark native backdrop. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-window: #f3f3f3;
+  --color-layer: #fafafa;
+  --color-card: #ffffff;
+  --color-control: #ffffff;
+  --color-control-hover: #eeeeee;
+  --color-subtle-hover: #e7e7e7;
+  --color-subtle-selected: #e1eef6;
+  --color-line: #d9d9d9;
+  --color-control-line: #bfbfbf;
+  --color-text: #1a1a1a;
+  --color-muted: #484848;
+  --color-faint: #626262;
+  --color-accent: #005f95;
+  --color-accent-hover: #004e7b;
+  --color-on-accent: #ffffff;
+  --color-success: #116b19;
+  --color-critical: #a22529;
+  background: var(--color-window);
+}

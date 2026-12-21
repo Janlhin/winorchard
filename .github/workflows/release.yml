@@ -1,0 +1,49 @@
+# Builds signed updater assets in a draft release for a version tag.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Prepare updater build configuration
+        shell: pwsh
+        env:
+          UPDATER_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: |
+          $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'The tag must match the app version.' }
+          if ([string]::IsNullOrWhiteSpace($env:UPDATER_PUBLIC_KEY)) { throw 'Set TAURI_SIGNING_PUBLIC_KEY before releasing.' }
+          @{
+            bundle = @{ targets = @('nsis'); createUpdaterArtifacts = $true }
+            plugins = @{ updater = @{
+              pubkey = $env:UPDATER_PUBLIC_KEY.Trim()
+              requireSignedVersion = $true
+              endpoints = @("https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json")
+            } }
+          } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 src-tauri/tauri.release.json
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VITE_WINORCHARD_UPDATER: '1'
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: WinOrchard ${{ github.ref_name }}
+          releaseDraft: true
+          uploadUpdaterJson: true
+          args: --config src-tauri/tauri.release.json

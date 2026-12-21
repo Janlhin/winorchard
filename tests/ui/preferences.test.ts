@@ -1,0 +1,18 @@
+/** Regression tests for the list that feeds individual updates and Update all. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DEFAULT_PREFERENCES, packageKey, visibleUpdate } from '../../ui/settings/preferences.ts';
+
+const pkg = { name: 'Example', id: 'Example.App', source: 'winget', version: '1', available: '2' };
+
+test('a skipped version is hidden until a different version is available', () => {
+  const preferences = { ...DEFAULT_PREFERENCES, skipped: { [packageKey(pkg)]: '2' } };
+  assert.equal(visibleUpdate(pkg, preferences), false);
+  assert.equal(visibleUpdate({ ...pkg, available: '3' }, preferences), true);
+});
+
+test('self-updating preferences apply only to the same package and source', () => {
+  const preferences = { ...DEFAULT_PREFERENCES, selfUpdating: [packageKey(pkg)] };
+  assert.equal(visibleUpdate(pkg, preferences), false);
+  assert.equal(visibleUpdate({ ...pkg, source: 'msstore' }, preferences), true);
+});

@@ -1,7 +1,4 @@
-/**
- * An app's icon. For now a tile with the app's first letter in a color picked from its id, so the same app always
- * gets the same color; real icons (from the installed app or the winget catalog) come later.
- */
+/** Installed application icon, with an initial tile when Windows has none. */
 const TILE_COLORS = ['#4f8fd6', '#8a6fd1', '#3fa37a', '#d1803f', '#c2577a', '#4aa3a3'];
 
 function colorFor(id: string): string {
@@ -10,7 +7,19 @@ function colorFor(id: string): string {
   return TILE_COLORS[hash % TILE_COLORS.length];
 }
 
-export function AppIcon({ name, id, size = 32 }: { name: string; id: string; size?: number }) {
+export function AppIcon({ name, id, icon, size = 32 }: { name: string; id: string; icon?: string; size?: number }) {
+  if (icon) {
+    return (
+      <img
+        aria-hidden="true"
+        alt=""
+        class="shrink-0 object-contain"
+        width={size}
+        height={size}
+        src={'data:image/png;base64,' + icon}
+      />
+    );
+  }
   const letter = name.trim().charAt(0).toUpperCase() || '?';
   return (
     <div

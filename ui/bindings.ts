@@ -60,12 +60,87 @@ async packageDetails(id: string, source: string) : Promise<Result<Details | null
     else return { status: "error", error: e  as any };
 }
 },
+async developerConfigure(sample: boolean, failures: boolean) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("developer_configure", { sample, failures }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async developerLog() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("developer_log") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async developerOpenLog() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("developer_open_log") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async developerClearCache() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("developer_clear_cache") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async developerAdminPrompt() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("developer_admin_prompt") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async installedIcons(names: Partial<{ [key in string]: string }>) : Promise<Result<Partial<{ [key in string]: string }>, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("installed_icons", { names }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openDataFolder() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_data_folder") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async topgradeAvailable() : Promise<boolean> {
+    return await TAURI_INVOKE("topgrade_available");
+},
+async topgradeSteps() : Promise<Result<TopgradeStep[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("topgrade_steps") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async runTopgradeStep(id: string, preview: boolean) : Promise<Result<SystemResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("run_topgrade_step", { id, preview }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Updates these apps one after another (runtimes and PowerShell last), with one administrator prompt.
  */
-async startBatch(packages: Package[]) : Promise<Result<null, string>> {
+async startBatch(packages: Package[], elevate: boolean) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("start_batch", { packages }) };
+    return { status: "ok", data: await TAURI_INVOKE("start_batch", { packages, elevate }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -147,6 +222,8 @@ available: string | null;
  */
 source: string }
 export type PendingApp = { id: string; name: string }
+export type SystemResult = { success: boolean; output: string }
+export type TopgradeStep = { name: string; id: string | null; status: string }
 
 /** tauri-specta globals **/
 

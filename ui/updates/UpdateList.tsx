@@ -3,6 +3,7 @@
  * on one line, then one row per app with WinUI's list look (a pill marks the selected row).
  * Click, Ctrl+click and Shift+click select apps (selection.ts). Selecting a row shows it in the detail pane (`UpdateDetail.tsx`). Data comes from `useUpdates` in api/queries.ts.
  */
+import { diagnosticText, t } from '../i18n/language';
 import type { Package } from '../api/client';
 import { useUpdates } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
@@ -12,25 +13,38 @@ import type { Modifiers } from './selection';
 import { versionText } from './versions';
 
 const TEXT = {
-  checking: 'Checking…',
-  count: (n: number) => (n === 1 ? '1 update' : `${n} updates`),
-  refresh: 'Check again',
-  updateAll: 'Update all',
-  failed: "Couldn't check for updates",
-  none: 'Everything is up to date',
-  listLabel: 'Apps with updates',
+  get checking() {
+    return t('Checking…');
+  },
+  count: (n: number) => (n === 1 ? t('1 update') : t('{0} updates', n)),
+  get refresh() {
+    return t('Check again');
+  },
+  get updateAll() {
+    return t('Update all');
+  },
+  get failed() {
+    return t("Couldn't check for updates");
+  },
+  get none() {
+    return t('Everything is up to date');
+  },
+  get listLabel() {
+    return t('Apps with updates');
+  },
 };
 
 type Props = {
+  packages: Package[];
+  icons?: Partial<Record<string, string>>;
   selectedIds: string[];
   onClick: (pkg: Package, keys: Modifiers) => void;
   onUpdateAll: (packages: Package[]) => void;
   busy: boolean;
 };
 
-export function UpdateList({ selectedIds, onClick, onUpdateAll, busy }: Props) {
+export function UpdateList({ packages, icons, selectedIds, onClick, onUpdateAll, busy }: Props) {
   const updates = useUpdates();
-  const packages = updates.data ?? [];
 
   return (
     <section class="flex min-h-0 grow flex-col">
@@ -44,21 +58,29 @@ export function UpdateList({ selectedIds, onClick, onUpdateAll, busy }: Props) {
         </Button>
       </div>
 
-      {updates.isError && <p class="px-4 text-sm text-critical">{`${TEXT.failed}: ${updates.error.message}`}</p>}
+      {updates.isError && (
+        <p class="px-4 text-sm text-critical">{`${TEXT.failed}: ${diagnosticText(updates.error.message)}`}</p>
+      )}
       {updates.isSuccess && packages.length === 0 && <p class="px-4 text-muted">{TEXT.none}</p>}
 
       <ul class="min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={TEXT.listLabel}>
         {packages.map((pkg) => (
-          <UpdateRow key={pkg.id} pkg={pkg} selected={selectedIds.includes(pkg.id)} onClick={onClick} />
+          <UpdateRow
+            key={pkg.id}
+            pkg={pkg}
+            icon={icons?.[pkg.id.toLowerCase()]}
+            selected={selectedIds.includes(pkg.id)}
+            onClick={onClick}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-type RowProps = { pkg: Package; selected: boolean; onClick: (p: Package, keys: Modifiers) => void };
+type RowProps = { pkg: Package; icon?: string; selected: boolean; onClick: (p: Package, keys: Modifiers) => void };
 
-function UpdateRow({ pkg, selected, onClick }: RowProps) {
+function UpdateRow({ pkg, icon, selected, onClick }: RowProps) {
   const background = selected ? 'bg-subtle-selected hover:bg-subtle-hover' : 'hover:bg-subtle-hover';
   return (
     <li class="py-[2px]">
@@ -69,7 +91,7 @@ function UpdateRow({ pkg, selected, onClick }: RowProps) {
         class={`relative flex w-full items-center gap-3 rounded-control px-3 py-[9px] text-left ${background}`}
       >
         {selected && <span class="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" />}
-        <AppIcon name={pkg.name} id={pkg.id} />
+        <AppIcon name={pkg.name} id={pkg.id} icon={icon} />
         <span class="min-w-0">
           <span class="block truncate">{pkg.name}</span>
           <span class="block truncate text-xs text-muted">

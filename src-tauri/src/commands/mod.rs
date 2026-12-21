@@ -4,6 +4,10 @@
 pub mod batch; // several apps with one administrator prompt; resuming a cut-off batch
 pub mod packages; // updates, search, update and install
 
+pub mod developer;
+pub mod icons;
+pub mod system;
+
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
@@ -13,6 +17,16 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             packages::update_package,
             packages::install_package,
             packages::package_details,
+            developer::developer_configure,
+            developer::developer_log,
+            developer::developer_open_log,
+            developer::developer_clear_cache,
+            developer::developer_admin_prompt,
+            icons::installed_icons,
+            system::open_data_folder,
+            system::topgrade_available,
+            system::topgrade_steps,
+            system::run_topgrade_step,
             batch::start_batch,
             batch::stop_batch,
             batch::interrupted_batch,

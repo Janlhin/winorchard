@@ -32,6 +32,9 @@ fn main() {
         .manage(std::sync::Arc::new(batch::BatchControl::default()))
         .invoke_handler(commands.invoke_handler())
         .setup(move |app| {
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             commands.mount_events(app);
             Ok(())
         })

@@ -8,6 +8,9 @@ use crate::winget::{self, Action, Outcome, Package};
 #[tauri::command]
 #[specta::specta]
 pub async fn list_updates() -> Result<Vec<Package>, String> {
+    if super::developer::sample_active() {
+        return Ok(super::developer::sample_updates());
+    }
     on_worker(winget::list_updates).await?
 }
 
@@ -15,6 +18,9 @@ pub async fn list_updates() -> Result<Vec<Package>, String> {
 #[tauri::command]
 #[specta::specta]
 pub fn cached_updates() -> Vec<Package> {
+    if super::developer::sample_active() {
+        return super::developer::sample_updates();
+    }
     winget::cache::load(&winget::cache::default_file())
 }
 
@@ -22,18 +28,27 @@ pub fn cached_updates() -> Vec<Package> {
 #[tauri::command]
 #[specta::specta]
 pub async fn search_packages(query: String) -> Result<Vec<Package>, String> {
+    if super::developer::sample_active() {
+        return Ok(super::developer::sample_search(&query));
+    }
     on_worker(move || winget::search(&query)).await?
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn update_package(id: String, source: String) -> Result<Outcome, String> {
+    if super::developer::sample_active() || id.starts_with("WinOrchard.Sample.") {
+        return Ok(super::developer::sample_action(&id, true));
+    }
     on_worker(move || winget::run_action(Action::Update, &id, &source)).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn install_package(id: String, source: String) -> Result<Outcome, String> {
+    if super::developer::sample_active() || id.starts_with("WinOrchard.Sample.") {
+        return Ok(super::developer::sample_action(&id, false));
+    }
     on_worker(move || winget::run_action(Action::Install, &id, &source)).await
 }
 
@@ -41,6 +56,9 @@ pub async fn install_package(id: String, source: String) -> Result<Outcome, Stri
 #[tauri::command]
 #[specta::specta]
 pub async fn package_details(id: String, source: String) -> Result<Option<Details>, String> {
+    if super::developer::sample_active() || id.starts_with("WinOrchard.Sample.") {
+        return Ok(None);
+    }
     on_worker(move || details::show(&id, &source)).await
 }
 

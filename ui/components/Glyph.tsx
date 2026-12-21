@@ -3,6 +3,7 @@
  * code points, so a component asks for `refresh`, not `\uE72C`. Decorative: the button around it carries the name.
  */
 const GLYPHS = {
+  search: '\uE721',
   refresh: '\uE72C',
   settings: '\uE713',
   minimize: '\uE921',
