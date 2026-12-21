@@ -8,10 +8,11 @@ When this file and your habits disagree, this file wins. When this file is uncle
 ## Commands
 
 - Run the app: `npm run dev` (Tauri window with live reload of the screens).
-- Before every commit: `npm test` (Rust tests; UI tests join it once the screens have logic worth testing), `npm run check:format`, `npm run check:types`, and
+- Before every commit: `npm test` (Rust tests and the UI tests in `tests/ui/`), `npm run check:format`, `npm run check:types`, and
   `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets` with zero warnings. Fix formatting with
   `npm run format`.
-- One Rust test: `cargo test --manifest-path src-tauri/Cargo.toml <name filter>`.
+- One Rust test: `cargo test --manifest-path src-tauri/Cargo.toml <name filter>`. One UI test file:
+  `node --test tests/ui/<name>.test.ts` (pure logic only; Node runs TypeScript directly).
 
 ## The big picture
 
@@ -29,8 +30,10 @@ When two principles conflict, the higher one wins.
    changes Windows or firewall settings. Anything that runs elevated accepts only an explicit list of ids.
 2. **Readable by a newcomer.** Write for a developer who knows TypeScript or Rust but has never seen this project:
    they should understand a file by reading it top to bottom. Prefer obvious code over clever code.
-3. **Fast and light.** No polling while idle; winget calls run off the main thread; the list shows cached results at
-   once and refreshes behind them.
+3. **Fast and light.** About 0% CPU when idle (no timers or polling outside a running batch); winget calls run off
+   the main thread; the list shows the cached results at once and refreshes behind them. Measure memory and startup
+   before and after a change that could cost either. The window behaves like an app, not a web page
+   (`ui/shell/noBrowser.ts`).
 4. **Simple to extend.** Adding a tab, setting or command touches as few places as possible, and
    `docs/ARCHITECTURE.md` says where.
 

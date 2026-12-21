@@ -5,8 +5,11 @@
 //! See docs/ARCHITECTURE.md for how the pieces fit together.
 
 mod app_info;
+mod batch;
 mod commands;
 mod debug;
+mod elevated;
+mod per_user;
 mod powershell;
 mod winget;
 
@@ -26,7 +29,12 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(std::sync::Arc::new(batch::BatchControl::default()))
         .invoke_handler(commands.invoke_handler())
+        .setup(move |app| {
+            commands.mount_events(app);
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running WinOrchard");
 }

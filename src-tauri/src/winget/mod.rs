@@ -2,6 +2,7 @@
 //! Talks to winget through the Microsoft.WinGet.Client PowerShell module (structured results, not console text).
 //! Ranking search results is in `rank.rs`; turning winget's error codes into plain words is in `errors.rs`.
 
+pub mod cache;
 pub mod details;
 pub mod errors;
 pub mod rank;
@@ -64,11 +65,13 @@ pub fn list_updates() -> Result<Vec<Package>, String> {
          Available=[string]($_.AvailableVersions | Select-Object -First 1);Source=[string]$_.Source}}\
          }}) | ConvertTo-Json -Depth 3 -Compress"
     );
-    debug::timed(
+    let updates = debug::timed(
         "winget updates",
         || powershell::run(&script, &[]).and_then(|json| parse_rows(&json)),
         |found| format!("{} found", found.len()),
-    )
+    )?;
+    cache::save(&cache::default_file(), &updates);
+    Ok(updates)
 }
 
 /// Catalog search, best matches first (see `rank.rs`).

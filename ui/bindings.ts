@@ -17,6 +17,12 @@ async listUpdates() : Promise<Result<Package[], string>> {
 }
 },
 /**
+ * The last list of updates, shown at once while list_updates checks again.
+ */
+async cachedUpdates() : Promise<Package[]> {
+    return await TAURI_INVOKE("cached_updates");
+},
+/**
  * Catalog search, best matches first.
  */
 async searchPackages(query: string) : Promise<Result<Package[], string>> {
@@ -53,12 +59,40 @@ async packageDetails(id: string, source: string) : Promise<Result<Details | null
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Updates these apps one after another (runtimes and PowerShell last), with one administrator prompt.
+ */
+async startBatch(packages: Package[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_batch", { packages }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops after the app that is updating now; an installer that already started is never cut off.
+ */
+async stopBatch() : Promise<void> {
+    await TAURI_INVOKE("stop_batch");
+},
+/**
+ * The apps a batch didn't get to because WinOrchard was closed mid-batch; empty when the last batch finished.
+ */
+async interruptedBatch() : Promise<PendingApp[]> {
+    return await TAURI_INVOKE("interrupted_batch");
 }
 }
 
 /** user-defined events **/
 
 
+export const events = __makeEvents__<{
+batchEvent: BatchEvent
+}>({
+batchEvent: "batch-event"
+})
 
 /** user-defined constants **/
 
@@ -66,6 +100,23 @@ async packageDetails(id: string, source: string) : Promise<Result<Details | null
 
 /** user-defined types **/
 
+/**
+ * What the window hears while a batch runs, in this order: started, (admin answer), item started/finished for
+ * each app, finished.
+ */
+export type BatchEvent = 
+/**
+ * The order the apps will run in, and whether Windows is about to ask for administrator rights.
+ */
+{ kind: "started"; order: string[]; askingForAdmin: boolean } | 
+/**
+ * How the administrator prompt ended: `granted` false means each app that needs it asks on its own.
+ */
+{ kind: "adminAnswer"; granted: boolean } | { kind: "itemStarted"; id: string } | { kind: "itemFinished"; id: string; outcome: Outcome } | 
+/**
+ * `stopped` is true when the user pressed Stop; the apps not reached are listed in `not_started`.
+ */
+{ kind: "finished"; stopped: boolean; notStarted: string[] }
 export type Details = { publisher: string | null; website: string | null; releaseNotes: string | null; description: string | null }
 /**
  * How an update or install ended.
@@ -95,6 +146,7 @@ available: string | null;
  * "winget" or "msstore".
  */
 source: string }
+export type PendingApp = { id: string; name: string }
 
 /** tauri-specta globals **/
 

@@ -1,13 +1,14 @@
 /**
  * The left pane of the Updates tab, laid out like the WinUI version: the count, a refresh button and "Update all"
  * on one line, then one row per app with WinUI's list look (a pill marks the selected row).
- * Selecting a row shows it in the detail pane (`UpdateDetail.tsx`). Data comes from `useUpdates` in api/queries.ts.
+ * Click, Ctrl+click and Shift+click select apps (selection.ts). Selecting a row shows it in the detail pane (`UpdateDetail.tsx`). Data comes from `useUpdates` in api/queries.ts.
  */
 import type { Package } from '../api/client';
 import { useUpdates } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
+import type { Modifiers } from './selection';
 import { versionText } from './versions';
 
 const TEXT = {
@@ -15,15 +16,19 @@ const TEXT = {
   count: (n: number) => (n === 1 ? '1 update' : `${n} updates`),
   refresh: 'Check again',
   updateAll: 'Update all',
-  updateAllSoon: 'Updating several apps with one Windows prompt is the next step of the Tauri version.',
   failed: "Couldn't check for updates",
   none: 'Everything is up to date',
   listLabel: 'Apps with updates',
 };
 
-type Props = { selectedId: string | null; onSelect: (pkg: Package) => void };
+type Props = {
+  selectedIds: string[];
+  onClick: (pkg: Package, keys: Modifiers) => void;
+  onUpdateAll: (packages: Package[]) => void;
+  busy: boolean;
+};
 
-export function UpdateList({ selectedId, onSelect }: Props) {
+export function UpdateList({ selectedIds, onClick, onUpdateAll, busy }: Props) {
   const updates = useUpdates();
   const packages = updates.data ?? [];
 
@@ -34,7 +39,7 @@ export function UpdateList({ selectedId, onSelect }: Props) {
         <Button square label={TEXT.refresh} disabled={updates.isFetching} onClick={() => updates.refetch()}>
           <Glyph name="refresh" size={14} />
         </Button>
-        <Button variant="accent" disabled tooltip={TEXT.updateAllSoon}>
+        <Button variant="accent" disabled={busy || packages.length === 0} onClick={() => onUpdateAll(packages)}>
           {TEXT.updateAll}
         </Button>
       </div>
@@ -44,23 +49,23 @@ export function UpdateList({ selectedId, onSelect }: Props) {
 
       <ul class="min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={TEXT.listLabel}>
         {packages.map((pkg) => (
-          <UpdateRow key={pkg.id} pkg={pkg} selected={pkg.id === selectedId} onSelect={onSelect} />
+          <UpdateRow key={pkg.id} pkg={pkg} selected={selectedIds.includes(pkg.id)} onClick={onClick} />
         ))}
       </ul>
     </section>
   );
 }
 
-type RowProps = { pkg: Package; selected: boolean; onSelect: (p: Package) => void };
+type RowProps = { pkg: Package; selected: boolean; onClick: (p: Package, keys: Modifiers) => void };
 
-function UpdateRow({ pkg, selected, onSelect }: RowProps) {
+function UpdateRow({ pkg, selected, onClick }: RowProps) {
   const background = selected ? 'bg-subtle-selected hover:bg-subtle-hover' : 'hover:bg-subtle-hover';
   return (
     <li class="py-[2px]">
       <button
         type="button"
         aria-pressed={selected}
-        onClick={() => onSelect(pkg)}
+        onClick={(event) => onClick(pkg, { ctrl: event.ctrlKey, shift: event.shiftKey })}
         class={`relative flex w-full items-center gap-3 rounded-control px-3 py-[9px] text-left ${background}`}
       >
         {selected && <span class="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" />}

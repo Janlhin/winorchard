@@ -3,6 +3,7 @@
  * an action made stale (after an update, the list of updates). One hook per kind of data; screens use only these.
  */
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { commands } from '../bindings';
 import { api, type Package } from './client';
 
 export const queryClient = new QueryClient({
@@ -16,6 +17,16 @@ const keys = {
   updates: ['updates'] as const,
   details: (pkg: Package) => ['details', pkg.source, pkg.id] as const,
 };
+
+/**
+ * At startup: show the last known list at once (from the cache Rust keeps) and check winget behind it, so the
+ * window never sits empty for the ~5 seconds a winget check takes.
+ */
+export async function showCachedUpdates(): Promise<void> {
+  const cached = await commands.cachedUpdates();
+  if (cached.length > 0) queryClient.setQueryData(keys.updates, cached);
+  queryClient.fetchQuery({ queryKey: keys.updates, queryFn: api.listUpdates, staleTime: 0 });
+}
 
 export function useUpdates() {
   return useQuery({ queryKey: keys.updates, queryFn: api.listUpdates });

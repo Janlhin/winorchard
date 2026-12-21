@@ -11,6 +11,13 @@ pub async fn list_updates() -> Result<Vec<Package>, String> {
     on_worker(winget::list_updates).await?
 }
 
+/// The last list of updates, shown at once while list_updates checks again.
+#[tauri::command]
+#[specta::specta]
+pub fn cached_updates() -> Vec<Package> {
+    winget::cache::load(&winget::cache::default_file())
+}
+
 /// Catalog search, best matches first.
 #[tauri::command]
 #[specta::specta]

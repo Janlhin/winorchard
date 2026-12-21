@@ -9,6 +9,13 @@ const GLYPHS = {
   maximize: '\uE922',
   restore: '\uE923',
   close: '\uE8BB',
+  waiting: '\uE823',
+  check: '\uE73E',
+  restart: '\uE777',
+  failed: '\uE711',
+  notStarted: '\uE738',
+  caution: '\uE7BA',
+  info: '\uE946',
 };
 
 export type GlyphName = keyof typeof GLYPHS;

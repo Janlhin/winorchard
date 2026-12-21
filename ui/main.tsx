@@ -3,13 +3,20 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from 'preact';
-import { queryClient } from './api/queries';
+import { queryClient, showCachedUpdates } from './api/queries';
 import { App } from './App';
+import { BatchProvider } from './batch/useBatch';
+import { disableBrowserFeatures } from './shell/noBrowser';
 import './styles/app.css';
+
+disableBrowserFeatures();
+await showCachedUpdates();
 
 render(
   <QueryClientProvider client={queryClient}>
-    <App />
+    <BatchProvider>
+      <App />
+    </BatchProvider>
   </QueryClientProvider>,
   document.getElementById('root')!,
 );
