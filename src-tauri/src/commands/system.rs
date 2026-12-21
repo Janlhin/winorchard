@@ -1,19 +1,20 @@
 //! The System tab: is Topgrade installed, which tools can it update, and run or preview one step. The work is in
-//! `topgrade/`; each call runs on a worker thread because Topgrade takes seconds. Sample mode turns the tab off.
+//! `topgrade/`; each call runs on a worker thread because Topgrade takes seconds. Sample mode
+//! answers with made-up tools and never starts Topgrade (`sample.rs`).
 
 use std::sync::Arc;
 
 use tauri::State;
 
 use super::packages::on_worker;
-use crate::sample::Sample;
+use crate::sample::{self, Sample};
 use crate::topgrade::steps::TopgradeStep;
 use crate::topgrade::{self, SystemResult, Topgrade};
 
 #[tauri::command]
 #[specta::specta]
 pub fn topgrade_available(sample: State<'_, Sample>) -> bool {
-    !sample.active() && topgrade::locate().is_some()
+    sample.active() || topgrade::locate().is_some()
 }
 
 #[tauri::command]
@@ -23,7 +24,7 @@ pub async fn topgrade_steps(
     topgrade: State<'_, Arc<Topgrade>>,
 ) -> Result<Vec<TopgradeStep>, String> {
     if sample.active() {
-        return Ok(Vec::new());
+        return Ok(sample::tools());
     }
     let topgrade = Arc::clone(&topgrade);
     on_worker(move || topgrade.find_steps()).await?
@@ -39,7 +40,10 @@ pub async fn run_topgrade_step(
     preview: bool,
 ) -> Result<SystemResult, String> {
     if sample.active() {
-        return Err("System updates are disabled with sample data.".into());
+        if !preview {
+            on_worker(|| std::thread::sleep(sample::TOOL_RUN_TIME)).await?;
+        }
+        return sample.run_tool(&id, preview);
     }
     let topgrade = Arc::clone(&topgrade);
     on_worker(move || topgrade.run_step(&id, preview)).await?

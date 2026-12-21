@@ -12,8 +12,8 @@ pub const NEVER_RUN: [&str; 4] = ["self_update", "custom_commands", "system", "w
 
 /// The states the System tab shows. Only `READY` steps can be switched on (see `ui/system/stepLook.ts`).
 pub const READY: &str = "Ready";
-const CHECK_FAILED: &str = "Check failed";
-const NEEDS_TERMINAL: &str = "Needs a terminal";
+pub const CHECK_FAILED: &str = "Check failed";
+pub const NEEDS_TERMINAL: &str = "Needs a terminal";
 const UNAVAILABLE: &str = "Unavailable";
 
 #[derive(Debug, Clone, Serialize, Type)]

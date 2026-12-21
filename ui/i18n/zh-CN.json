@@ -168,7 +168,6 @@
   "Topgrade is already running.": "Topgrade 已在运行。",
   "Topgrade returned no summary.": "Topgrade 未返回任何摘要。",
   "Refresh the System tab and select an available step.": "刷新“系统”选项卡，然后选择一个可用步骤。",
-  "System updates are disabled with sample data.": "示例数据模式下无法执行系统更新。",
   "A batch is already running.": "已有批处理正在运行。",
   "Search the winget catalog by name, like VLC or 7-Zip, then pick an app to install it.": "按名称搜索 winget 目录（例如 VLC 或 7-Zip），然后选择一个应用进行安装。",
   "Loading details…": "正在加载详细信息…",

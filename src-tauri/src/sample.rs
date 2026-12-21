@@ -1,15 +1,42 @@
-//! Sample mode, for trying the screens without touching the PC: made-up apps to update and install, and actions that
+//! Sample mode, for trying the screens without touching the PC: made-up apps and System tab tools, and actions that
 //! only pretend (optionally failing, to see error states). Only development builds can switch it on (Settings >
 //! Developer, or the `--sample` argument); the commands check `Sample::active` before doing real work.
 //! Tauri manages one `Sample` for the whole app (see `main.rs`).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::time::Duration;
 
+use crate::topgrade::SystemResult;
+use crate::topgrade::steps::{CHECK_FAILED, NEEDS_TERMINAL, READY, TopgradeStep};
 use crate::winget::{Outcome, Package};
 
 /// Every sample app's id starts like this, so a sample app is never passed to winget even with sample mode off.
 const SAMPLE_ID_PREFIX: &str = "WinOrchard.Sample.";
+
+/// How long a pretend tool "runs": long enough to see the progress and to try "Stop after this step".
+pub const TOOL_RUN_TIME: Duration = Duration::from_millis(1500);
+
+/// The made-up System tab tools: name, id, state and the command a preview shows. One of each state, so every look
+/// can be tried. The ids are Topgrade's own shape, but sample mode never starts Topgrade.
+const TOOLS: [(&str, Option<&str>, &str, &str); 6] = [
+    ("Scoop (sample)", Some("sample_scoop"), READY, "scoop update *"),
+    (
+        "npm (sample)",
+        Some("sample_node"),
+        READY,
+        "npm update --location=global",
+    ),
+    ("rustup (sample)", Some("sample_rustup"), READY, "rustup update"),
+    (
+        "pip3 (sample)",
+        Some("sample_pip3"),
+        READY,
+        "python -m pip install --upgrade pip",
+    ),
+    ("Containers (sample)", Some("sample_containers"), CHECK_FAILED, ""),
+    ("Visual Studio Code extensions (sample)", None, NEEDS_TERMINAL, ""),
+];
 
 /// `Sample::mode` values.
 const OFF: u8 = 0;
@@ -75,6 +102,23 @@ impl Sample {
         }
     }
 
+    /// Pretends to run one tool, or with `preview` shows the command a real run would use. Starts no program.
+    pub fn run_tool(&self, id: &str, preview: bool) -> Result<SystemResult, String> {
+        let tool = TOOLS
+            .iter()
+            .find(|(_, tool_id, status, _)| *tool_id == Some(id) && *status == READY);
+        let Some((_, _, _, command)) = tool else {
+            return Err("Refresh the System tab and select an available step.".into());
+        };
+        let success = preview || self.mode.load(Ordering::Relaxed) != ON_AND_FAILING;
+        let output = match (preview, success) {
+            (true, _) => (*command).to_owned(),
+            (false, true) => format!("Simulated run. Nothing was changed.\n{command}"),
+            (false, false) => format!("Simulated failure. Nothing was changed.\n{command}"),
+        };
+        Ok(SystemResult { success, output })
+    }
+
     fn updated_apps(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
         // A panic while holding the list can't leave it inconsistent (it's only pushed to or cleared).
         self.updated.lock().unwrap_or_else(|error| error.into_inner())
@@ -90,6 +134,18 @@ pub fn search(query: &str) -> Vec<Package> {
         package.version = package.available.take().unwrap_or_default();
     }
     found
+}
+
+/// The made-up tools, as a Topgrade dry run would list them.
+pub fn tools() -> Vec<TopgradeStep> {
+    TOOLS
+        .iter()
+        .map(|(name, id, status, _)| TopgradeStep {
+            name: (*name).to_owned(),
+            id: id.map(str::to_owned),
+            status: (*status).to_owned(),
+        })
+        .collect()
 }
 
 /// The made-up apps. Names say "(sample)" so they can't be mistaken for real ones.
@@ -132,6 +188,27 @@ mod tests {
         sample.configure(true, false);
         assert!(sample.action("WinOrchard.Sample.Editor", true).success);
         assert_eq!(sample.updates().len(), 2);
+    }
+
+    #[test]
+    fn a_sample_tool_can_be_previewed_run_and_made_to_fail() {
+        let sample = Sample::default();
+        sample.configure(true, false);
+        assert_eq!(sample.run_tool("sample_rustup", true).unwrap().output, "rustup update");
+        assert!(sample.run_tool("sample_rustup", false).unwrap().success);
+        sample.configure(true, true);
+        assert!(
+            sample.run_tool("sample_rustup", true).unwrap().success,
+            "a preview still works"
+        );
+        assert!(!sample.run_tool("sample_rustup", false).unwrap().success);
+    }
+
+    #[test]
+    fn only_ready_sample_tools_run() {
+        let sample = Sample::default();
+        assert!(sample.run_tool("sample_containers", false).is_err());
+        assert!(sample.run_tool("scoop", false).is_err(), "a real tool's id is refused");
     }
 
     #[test]
