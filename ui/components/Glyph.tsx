@@ -17,6 +17,13 @@ const GLYPHS = {
   notStarted: '\uE738',
   caution: '\uE7BA',
   info: '\uE946',
+  package: '\uE7B8',
+  store: '\uE719',
+  terminal: '\uE756',
+  code: '\uE943',
+  sync: '\uE895',
+  stack: '\uE8F1',
+  puzzle: '\uEA86',
 };
 
 export type GlyphName = keyof typeof GLYPHS;

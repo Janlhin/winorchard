@@ -1,18 +1,19 @@
 //! Commands the window can call. Their TypeScript side is generated into `ui/bindings.ts` (tauri-specta),
 //! so the window calls `commands.listUpdates()` with real types. Grouped by what they do; register new ones below.
 
+pub mod app; // WinOrchard itself: its data folder
 pub mod batch; // several apps with one administrator prompt; resuming a cut-off batch
+pub mod developer; // Settings > Developer (development builds only)
+pub mod icons; // app icons for the lists
 pub mod packages; // updates, search, update and install
-
-pub mod developer;
-pub mod icons;
-pub mod system;
+pub mod system; // the System tab (Topgrade)
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             packages::list_updates,
             packages::cached_updates,
+            packages::installed_apps,
             packages::search_packages,
             packages::update_package,
             packages::install_package,
@@ -23,7 +24,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             developer::developer_clear_cache,
             developer::developer_admin_prompt,
             icons::installed_icons,
-            system::open_data_folder,
+            app::open_data_folder,
             system::topgrade_available,
             system::topgrade_steps,
             system::run_topgrade_step,

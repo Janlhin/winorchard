@@ -6,6 +6,7 @@
  */
 import { setLanguage, t } from './i18n/language';
 import { useIsMutating } from '@tanstack/react-query';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Package } from './api/client';
 import { useInstalledIcons, useUpdates } from './api/queries';
@@ -47,6 +48,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    // The native window's theme decides Mica's color (and the page's prefers-color-scheme): follow Windows, or force
+    // the chosen theme. Then match the page's tokens to it.
+    void getCurrentWindow().setTheme(preferences.theme === 'system' ? null : preferences.theme);
     const windowsTheme = matchMedia('(prefers-color-scheme: light)');
     const apply = () => {
       document.documentElement.dataset.theme =

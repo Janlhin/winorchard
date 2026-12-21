@@ -57,23 +57,30 @@ struct Row {
     source: Option<String>,
 }
 
-/// Installed apps that have a newer version, sorted by name.
+/// Installed apps that have a newer version, sorted by name. The same winget call lists every installed app, which is
+/// kept too (`cache::installed_file`) so Discover can say which search results are already installed.
 pub fn list_updates() -> Result<Vec<Package>, String> {
     let script = format!(
-        "{PRELUDE}@(Get-WinGetPackage | Where-Object IsUpdateAvailable | ForEach-Object {{\
-         [pscustomobject]@{{Name=$_.Name;Id=$_.Id;Version=[string]$_.InstalledVersion;\
-         Available=[string]($_.AvailableVersions | Select-Object -First 1);Source=[string]$_.Source}}\
+        "{PRELUDE}@(Get-WinGetPackage | ForEach-Object {{\
+         $a=if($_.IsUpdateAvailable){{[string]($_.AvailableVersions | Select-Object -First 1)}}else{{$null}};\
+         [pscustomobject]@{{Name=$_.Name;Id=$_.Id;Version=[string]$_.InstalledVersion;Available=$a;Source=[string]$_.Source}}\
          }}) | ConvertTo-Json -Depth 3 -Compress"
     );
-    let updates = debug::timed(
-        "winget updates",
+    let installed = debug::timed(
+        "winget installed apps",
         || powershell::run(&script, &[]).and_then(|json| parse_rows(&json)),
         |found| format!("{} found", found.len()),
     )?;
+    let updates = only_updates(&installed);
+    debug::log(&format!("winget updates: {} found", updates.len()));
     cache::save(&cache::default_file(), &updates);
+    cache::save(&cache::installed_file(), &installed);
     Ok(updates)
 }
 
+fn only_updates(installed: &[Package]) -> Vec<Package> {
+    installed.iter().filter(|p| p.available.is_some()).cloned().collect()
+}
 /// Catalog search, best matches first (see `rank.rs`).
 pub fn search(query: &str) -> Result<Vec<Package>, String> {
     let script = format!(
@@ -197,6 +204,15 @@ fn to_package(row: Row) -> Package {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_apps_with_a_newer_version_are_updates() {
+        let json = r#"[{"Name":"7-Zip","Id":"7zip.7zip","Version":"26.06","Available":null,"Source":"winget"},
+                       {"Name":"Blender","Id":"BlenderFoundation.Blender","Version":"5.1.2","Available":"5.3.1","Source":"winget"}]"#;
+        let updates = only_updates(&parse_rows(json).unwrap());
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].name, "Blender");
+    }
 
     #[test]
     fn no_output_means_no_packages() {

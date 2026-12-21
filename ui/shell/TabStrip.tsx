@@ -1,8 +1,8 @@
-import { t } from '../i18n/language';
 /**
  * The tabs above the list (Updates, Discover, System), drawn like WinUI's SelectorBar: plain text, with a short
  * accent bar under the selected one. Arrow keys move between tabs, as they do in WinUI.
  */
+import { t } from '../i18n/language';
 export type Tab = 'updates' | 'discover' | 'system';
 
 const TEXT: Record<Tab, string> = {

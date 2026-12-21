@@ -16,6 +16,7 @@ export const queryClient = new QueryClient({
 const keys = {
   updates: ['updates'] as const,
   details: (pkg: Package) => ['details', pkg.source, pkg.id] as const,
+  installed: ['installed'] as const,
 };
 
 /**
@@ -66,10 +67,23 @@ export function useSearchPackages(query: string) {
 export function useInstallPackage() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (pkg: Package) => api.installPackage(pkg.id, pkg.source),
+    mutationFn: (pkg: Package) => api.installPackage(pkg),
     onSuccess: (outcome) => {
-      if (outcome.success) client.invalidateQueries({ queryKey: keys.updates });
+      if (outcome.success) client.invalidateQueries({ queryKey: keys.installed });
     },
+  });
+}
+
+/**
+ * Installed apps by lower-case id, from the list Rust saves with each check for updates. Read again after every
+ * check (the key includes when the updates last arrived), so Discover is current, even on first launch.
+ */
+export function useInstalledApps() {
+  const checkedAt = useQuery({ queryKey: keys.updates, enabled: false }).dataUpdatedAt;
+  return useQuery({
+    queryKey: [...keys.installed, checkedAt],
+    queryFn: async () => new Map((await api.installedApps()).map((pkg) => [pkg.id.toLowerCase(), pkg])),
+    staleTime: 0,
   });
 }
 

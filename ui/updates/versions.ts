@@ -1,8 +1,8 @@
-import { t } from '../i18n/language';
 /**
  * How versions read on screen. winget says "Unknown" when Windows can't read an app's installed version
  * (the app didn't register one); the list keeps it short and the detail pane says why.
  */
+import { t } from '../i18n/language';
 const TEXT = {
   get unknownShort() {
     return t('Unknown');

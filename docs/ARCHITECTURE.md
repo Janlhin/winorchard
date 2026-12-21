@@ -31,15 +31,20 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `winget/mod.rs`         | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                      |
 | `winget/rank.rs`        | Orders search results so the app a person meant comes first.                                       |
 | `winget/errors.rs`      | winget's status names and error codes in plain words.                                              |
-| `winget/cache.rs`       | The last list of updates, shown at once at startup while winget checks again.                      |
+| `winget/cache.rs`       | Saved lists: the last updates (shown at once at startup) and every installed app (for Discover).   |
 | `batch/mod.rs`          | Runs a batch on its own thread and reports each step to the window as a `BatchEvent`.              |
 | `batch/order.rs`        | Runtimes and PowerShell go last, because their installers close other programs.                    |
 | `batch/pending.rs`      | The apps a cut-off batch didn't get to, so the window can offer to carry on.                       |
 | `elevated.rs`           | One administrator prompt per batch: a helper that only updates the ids it was started with.        |
 | `per_user.rs`           | Apps installed for this account only, which skip the administrator helper.                         |
-| `commands/icons.rs`     | Extracts local executable icons for installed apps from Windows uninstall registrations.           |
-| `commands/developer.rs` | Debug-only sample data, diagnostics, log and cache controls.                                       |
-| `commands/system.rs`    | Detects Topgrade and runs previews or updates on a worker thread.                                  |
+| `icons.rs`              | App icons for the lists, from the programs Windows' uninstall entries name.                        |
+| `sample.rs`             | Sample mode (development builds): made-up apps and pretend actions, to try screens safely.         |
+| `topgrade/mod.rs`       | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.        |
+| `topgrade/steps.rs`     | Reads Topgrade's help and dry-run summary into steps and their state.                              |
+| `commands/app.rs`       | Opens the data folder.                                                                             |
+| `commands/icons.rs`     | App icons for the lists, on a worker thread.                                                       |
+| `commands/developer.rs` | Settings > Developer (development builds only): sample mode, the log, caches, the admin prompt.    |
+| `commands/system.rs`    | The System tab: is Topgrade there, its steps, run or preview one.                                  |
 | `commands/batch.rs`     | Start and stop a batch; find a cut-off one.                                                        |
 | `winget/details.rs`     | Publisher, links and description from `winget show`.                                               |
 
@@ -55,10 +60,11 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `bindings.ts`        | Generated from the Rust commands. Never edit by hand.                                              |
 | `api/client.ts`      | Turns command results into values or thrown errors.                                                |
 | `api/queries.ts`     | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.           |
-| `components/`        | Shared building blocks: `Button`, `AppIcon`, `Glyph` (Segoe Fluent Icons).                         |
+| `components/`        | Shared building blocks: `Button`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `InfoBar`.              |
 | `settings/`          | Appearance, update preferences and the signed release updater.                                     |
-| `system/`            | Topgrade availability, preview, confirmation and results.                                          |
-| `discover/`          | Discover catalog search and explicit installation from winget results.                             |
+| `system/`            | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.      |
+| `discover/`          | The Discover tab: search, install, and Installed / Update for apps already on the PC.              |
+| `i18n/`              | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                     |
 | `updates/`           | The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`. |
 | `styles/app.css`     | Design tokens (`@theme`) and base styles.                                                          |
 

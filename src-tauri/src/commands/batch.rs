@@ -7,6 +7,7 @@ use tauri::{AppHandle, State};
 
 use crate::batch::pending::{self, PendingApp};
 use crate::batch::{self, BatchControl};
+use crate::sample::Sample;
 use crate::winget::Package;
 
 /// Updates these apps one after another (runtimes and PowerShell last), with one administrator prompt.
@@ -31,8 +32,8 @@ pub fn stop_batch(control: State<'_, Arc<BatchControl>>) {
 /// The apps a batch didn't get to because WinOrchard was closed mid-batch; empty when the last batch finished.
 #[tauri::command]
 #[specta::specta]
-pub fn interrupted_batch() -> Vec<PendingApp> {
-    if super::developer::sample_active() {
+pub fn interrupted_batch(sample: State<'_, Sample>) -> Vec<PendingApp> {
+    if sample.active() {
         return Vec::new();
     }
     pending::load(&pending::default_file())

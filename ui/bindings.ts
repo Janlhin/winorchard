@@ -17,10 +17,16 @@ async listUpdates() : Promise<Result<Package[], string>> {
 }
 },
 /**
- * The last list of updates, shown at once while list_updates checks again.
+ * The last list of updates, shown at once while `list_updates` checks again.
  */
 async cachedUpdates() : Promise<Package[]> {
     return await TAURI_INVOKE("cached_updates");
+},
+/**
+ * Every installed app as of the last check, so Discover can mark search results that are already installed.
+ */
+async installedApps() : Promise<Package[]> {
+    return await TAURI_INVOKE("installed_apps");
 },
 /**
  * Catalog search, best matches first.
@@ -41,9 +47,13 @@ async updatePackage(id: string, source: string) : Promise<Result<Outcome, string
     else return { status: "error", error: e  as any };
 }
 },
-async installPackage(id: string, source: string) : Promise<Result<Outcome, string>> {
+/**
+ * Installs an app; once it worked, the app joins the saved list of installed apps (so Discover says so).
+ * The argument is `pkg`, not `package`: that word is reserved in JavaScript, and ui/bindings.ts reuses the name.
+ */
+async installPackage(pkg: Package) : Promise<Result<Outcome, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("install_package", { id, source }) };
+    return { status: "ok", data: await TAURI_INVOKE("install_package", { pkg }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -60,14 +70,20 @@ async packageDetails(id: string, source: string) : Promise<Result<Details | null
     else return { status: "error", error: e  as any };
 }
 },
-async developerConfigure(sample: boolean, failures: boolean) : Promise<Result<boolean, string>> {
+/**
+ * Switches sample mode; returns whether it is on (the `--sample` argument keeps it on).
+ */
+async developerConfigure(on: boolean, failures: boolean) : Promise<Result<boolean, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("developer_configure", { sample, failures }) };
+    return { status: "ok", data: await TAURI_INVOKE("developer_configure", { on, failures }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The last lines of the log, oldest first.
+ */
 async developerLog() : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("developer_log") };
@@ -84,6 +100,9 @@ async developerOpenLog() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Deletes the saved lists (updates and installed apps); the next check for updates writes them again.
+ */
 async developerClearCache() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("developer_clear_cache") };
@@ -92,6 +111,9 @@ async developerClearCache() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Starts the administrator helper for a sample app only, to see the Windows prompt without updating anything.
+ */
 async developerAdminPrompt() : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("developer_admin_prompt") };
@@ -100,6 +122,9 @@ async developerAdminPrompt() : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Icons by lower-case winget id, for the apps in `names` (winget id to app name).
+ */
 async installedIcons(names: Partial<{ [key in string]: string }>) : Promise<Result<Partial<{ [key in string]: string }>, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("installed_icons", { names }) };
@@ -127,6 +152,9 @@ async topgradeSteps() : Promise<Result<TopgradeStep[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Runs one step the last check offered; with `preview`, only lists what it would run.
+ */
 async runTopgradeStep(id: string, preview: boolean) : Promise<Result<SystemResult, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("run_topgrade_step", { id, preview }) };
@@ -223,7 +251,11 @@ available: string | null;
 source: string }
 export type PendingApp = { id: string; name: string }
 export type SystemResult = { success: boolean; output: string }
-export type TopgradeStep = { name: string; id: string | null; status: string }
+export type TopgradeStep = { name: string; 
+/**
+ * Topgrade's id for `--only`; `None` when WinOrchard can't run the step on its own.
+ */
+id: string | null; status: string }
 
 /** tauri-specta globals **/
 

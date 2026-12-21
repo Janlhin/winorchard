@@ -9,8 +9,11 @@ mod batch;
 mod commands;
 mod debug;
 mod elevated;
+mod icons;
 mod per_user;
 mod powershell;
+mod sample;
+mod topgrade;
 mod winget;
 
 fn main() {
@@ -30,6 +33,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(std::sync::Arc::new(batch::BatchControl::default()))
+        .manage(std::sync::Arc::new(topgrade::Topgrade::default()))
+        .manage(sample::Sample::default())
         .invoke_handler(commands.invoke_handler())
         .setup(move |app| {
             if app.config().plugins.0.contains_key("updater") {
