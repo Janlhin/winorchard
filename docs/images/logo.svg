@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <title>WinOrchard</title>
   <defs>
-    <linearGradient id="crown" x1="0.25" y1="0" x2="0.75" y2="1">
-      <stop offset="0" stop-color="#8FE27C"/>
-      <stop offset="0.6" stop-color="#3CB56A"/>
-      <stop offset="1" stop-color="#178A55"/>
+    <linearGradient id="leaves" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#8EDC6E"/>
+      <stop offset="0.55" stop-color="#3FAF5C"/>
+      <stop offset="1" stop-color="#1F8A4C"/>
     </linearGradient>
-    <radialGradient id="shine" cx="0.32" cy="0.22" r="0.55">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A7A45"/>
+      <stop offset="1" stop-color="#0F5E36"/>
+    </linearGradient>
     <linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#A9744A"/>
-      <stop offset="1" stop-color="#7A4E2E"/>
+      <stop offset="0" stop-color="#9C6B43"/>
+      <stop offset="1" stop-color="#6E4528"/>
     </linearGradient>
     <linearGradient id="fruit" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#FF9F7A"/>
-      <stop offset="1" stop-color="#E0452E"/>
+      <stop offset="0" stop-color="#FF8A6B"/>
+      <stop offset="1" stop-color="#D93A2B"/>
     </linearGradient>
     <linearGradient id="badge" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0" stop-color="#4CC2FF"/>
@@ -27,16 +27,31 @@
     </filter>
   </defs>
   <g filter="url(#shadow)">
-    <!-- Trunk with two branches, so the crown reads as a tree -->
-    <path d="M114 236 V168 L88 142 L98 132 L118 152 V120 H138 V146 L160 124 L170 134 L138 166 V236 Z" fill="url(#trunk)"/>
-    <!-- Crown -->
-    <ellipse cx="124" cy="96" rx="92" ry="78" fill="url(#crown)"/>
-    <ellipse cx="124" cy="96" rx="92" ry="78" fill="url(#shine)"/>
-    <!-- Fruit -->
-    <circle cx="78" cy="98" r="15" fill="url(#fruit)"/>
-    <circle cx="146" cy="64" r="15" fill="url(#fruit)"/>
-    <circle cx="164" cy="124" r="15" fill="url(#fruit)"/>
-    <circle cx="112" cy="136" r="13" fill="url(#fruit)"/>
+    <!-- Trunk: tapers upward, flares into roots, and splits into branches under the canopy -->
+    <path d="M100 240 C108 226 113 206 113 180 C104 170 92 163 78 158 L82 149 C95 152 105 157 114 164
+             C114 150 116 138 119 126 L133 126 C132 140 132 152 134 162 C144 151 157 144 171 139 L175 148
+             C160 154 148 163 141 176 C141 202 145 224 156 240 Z" fill="url(#trunk)"/>
+    <!-- Canopy: a darker underside, then the lit leaves on top, for depth -->
+    <g fill="url(#shade)">
+      <circle cx="66" cy="128" r="36"/>
+      <circle cx="114" cy="140" r="34"/>
+      <circle cx="166" cy="140" r="34"/>
+      <circle cx="204" cy="114" r="30"/>
+    </g>
+    <g fill="url(#leaves)">
+      <circle cx="62" cy="112" r="36"/>
+      <circle cx="94" cy="70" r="42"/>
+      <circle cx="146" cy="52" r="44"/>
+      <circle cx="196" cy="92" r="38"/>
+      <circle cx="168" cy="124" r="34"/>
+      <circle cx="114" cy="118" r="40"/>
+    </g>
+    <!-- Apples -->
+    <circle cx="70" cy="114" r="11" fill="url(#fruit)"/>
+    <circle cx="128" cy="70" r="11" fill="url(#fruit)"/>
+    <circle cx="186" cy="84" r="11" fill="url(#fruit)"/>
+    <circle cx="112" cy="128" r="10" fill="url(#fruit)"/>
+    <circle cx="164" cy="130" r="10" fill="url(#fruit)"/>
   </g>
   <!-- Update badge: WinUI's accent blue, with an upward arrow -->
   <g filter="url(#shadow)">
