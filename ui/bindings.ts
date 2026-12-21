@@ -73,13 +73,8 @@ async packageDetails(id: string, source: string) : Promise<Result<Details | null
 /**
  * Switches sample mode; returns whether it is on (the `--sample` argument keeps it on).
  */
-async developerConfigure(on: boolean, failures: boolean) : Promise<Result<boolean, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("developer_configure", { on, failures }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
+async developerConfigure(on: boolean, failures: boolean) : Promise<boolean> {
+    return await TAURI_INVOKE("developer_configure", { on, failures });
 },
 /**
  * The last lines of the log, oldest first.

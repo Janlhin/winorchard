@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useTopgradeAvailable } from '../api/queries';
 import { commands } from '../bindings';
 import { Button } from '../components/Button';
-import { Developer } from './Developer';
+import { Developer, turnOffDeveloperOptions } from './Developer';
 import { DEFAULT_PREFERENCES, type Preferences } from './preferences';
 import type { useAppUpdate } from './useAppUpdate';
 
@@ -50,6 +50,9 @@ const TEXT = {
   get restart() {
     return t('Update available');
   },
+  get developer() {
+    return t('Developer mode');
+  },
   get folder() {
     return t('Open data folder');
   },
@@ -82,6 +85,11 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
     key: 'checkOnLaunch' | 'elevateBatches' | 'showUnknownVersions' | 'showSystemTab' | 'checkAppUpdates',
   ) {
     onChange({ ...preferences, [key]: !preferences[key] });
+  }
+
+  function toggleDeveloperMode() {
+    if (preferences.developerMode) void turnOffDeveloperOptions();
+    onChange({ ...preferences, developerMode: !preferences.developerMode });
   }
 
   async function openFolder() {
@@ -225,7 +233,20 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
           >
             <Button onClick={openFolder}>{TEXT.folder}</Button>
           </Card>
-          {import.meta.env.DEV && <Developer busy={busy} resetSettings={() => onChange(DEFAULT_PREFERENCES)} />}
+          <Card
+            title={TEXT.developer}
+            description={t('Shows tools for testing WinOrchard, such as sample data, simulated runs and the log.')}
+          >
+            <Switch
+              label={TEXT.developer}
+              checked={preferences.developerMode}
+              disabled={busy}
+              change={toggleDeveloperMode}
+            />
+          </Card>
+          {preferences.developerMode && (
+            <Developer busy={busy} resetSettings={() => onChange({ ...DEFAULT_PREFERENCES, developerMode: true })} />
+          )}
           {folderError && (
             <p role="alert" class="text-critical">
               {folderError}
@@ -271,15 +292,18 @@ function Card({ title, description, children }: { title: string; description: st
   );
 }
 
-function Switch({ label, checked, change }: { label: string; checked: boolean; change: () => void }) {
+type SwitchProps = { label: string; checked: boolean; change: () => void; disabled?: boolean };
+
+function Switch({ label, checked, change, disabled }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-label={label}
       aria-checked={checked}
+      disabled={disabled}
       onClick={change}
-      class={`flex h-5 w-10 items-center rounded-full border px-1 ${checked ? 'justify-end border-accent bg-accent text-on-accent' : 'border-control-line bg-control'}`}
+      class={`flex h-5 w-10 items-center rounded-full border px-1 disabled:opacity-40 ${checked ? 'justify-end border-accent bg-accent text-on-accent' : 'border-control-line bg-control'}`}
     >
       <span class="size-3 rounded-full bg-current" />
     </button>

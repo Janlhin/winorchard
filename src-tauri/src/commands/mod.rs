@@ -3,7 +3,7 @@
 
 pub mod app; // WinOrchard itself: its data folder
 pub mod batch; // several apps with one administrator prompt; resuming a cut-off batch
-pub mod developer; // Settings > Developer (development builds only)
+pub mod developer; // Settings > Developer (shown by "Developer mode")
 pub mod icons; // app icons for the lists
 pub mod packages; // updates, search, update and install
 pub mod system; // the System tab (Topgrade)

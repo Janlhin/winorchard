@@ -20,34 +20,34 @@ generates into `ui/bindings.ts` each time a development build starts.
 
 ## Rust: `src-tauri/src/`
 
-| File                    | What it does                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `main.rs`               | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window. |
-| `single_instance.rs`    | Lets the app open only once: a second start shows the open window instead.                         |
-| `app_info.rs`           | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                             |
-| `debug.rs`              | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                  |
-| `powershell.rs`         | Runs a PowerShell script with no console window; user input goes in environment variables.         |
-| `commands/mod.rs`       | The list of commands the window may call.                                                          |
-| `commands/packages.rs`  | Updates, search, update and install, each on a worker thread.                                      |
-| `winget/mod.rs`         | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                      |
-| `winget/rank.rs`        | Orders search results so the app a person meant comes first.                                       |
-| `winget/errors.rs`      | winget's status names and error codes in plain words.                                              |
-| `winget/cache.rs`       | Saved lists: the last updates (shown at once at startup) and every installed app (for Discover).   |
-| `batch/mod.rs`          | Runs a batch on its own thread and reports each step to the window as a `BatchEvent`.              |
-| `batch/order.rs`        | Runtimes and PowerShell go last, because their installers close other programs.                    |
-| `batch/pending.rs`      | The apps a cut-off batch didn't get to, so the window can offer to carry on.                       |
-| `elevated.rs`           | One administrator prompt per batch: a helper that only updates the ids it was started with.        |
-| `per_user.rs`           | Apps installed for this account only, which skip the administrator helper.                         |
-| `icons.rs`              | App icons for the lists, from the programs Windows' uninstall entries name.                        |
-| `sample.rs`             | Sample mode (development builds): made-up apps and tools, pretend actions, to try screens safely.  |
-| `topgrade/mod.rs`       | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.        |
-| `topgrade/steps.rs`     | Reads Topgrade's help and dry-run summary into steps and their state.                              |
-| `commands/app.rs`       | Opens the data folder.                                                                             |
-| `commands/icons.rs`     | App icons for the lists, on a worker thread.                                                       |
-| `commands/developer.rs` | Settings > Developer (development builds only): sample mode, the log, caches, the admin prompt.    |
-| `commands/system.rs`    | The System tab: is Topgrade there, its steps, run or preview one.                                  |
-| `commands/batch.rs`     | Start and stop a batch; find a cut-off one.                                                        |
-| `winget/details.rs`     | Publisher, links and description from `winget show`.                                               |
+| File                    | What it does                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `main.rs`               | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window.  |
+| `single_instance.rs`    | Lets the app open only once: a second start shows the open window instead.                          |
+| `app_info.rs`           | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                              |
+| `debug.rs`              | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                   |
+| `powershell.rs`         | Runs a PowerShell script with no console window; user input goes in environment variables.          |
+| `commands/mod.rs`       | The list of commands the window may call.                                                           |
+| `commands/packages.rs`  | Updates, search, update and install, each on a worker thread.                                       |
+| `winget/mod.rs`         | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                       |
+| `winget/rank.rs`        | Orders search results so the app a person meant comes first.                                        |
+| `winget/errors.rs`      | winget's status names and error codes in plain words.                                               |
+| `winget/cache.rs`       | Saved lists: the last updates (shown at once at startup) and every installed app (for Discover).    |
+| `batch/mod.rs`          | Runs a batch on its own thread and reports each step to the window as a `BatchEvent`.               |
+| `batch/order.rs`        | Runtimes and PowerShell go last, because their installers close other programs.                     |
+| `batch/pending.rs`      | The apps a cut-off batch didn't get to, so the window can offer to carry on.                        |
+| `elevated.rs`           | One administrator prompt per batch: a helper that only updates the ids it was started with.         |
+| `per_user.rs`           | Apps installed for this account only, which skip the administrator helper.                          |
+| `icons.rs`              | App icons for the lists, from the programs Windows' uninstall entries name.                         |
+| `sample.rs`             | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely. |
+| `topgrade/mod.rs`       | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.         |
+| `topgrade/steps.rs`     | Reads Topgrade's help and dry-run summary into steps and their state.                               |
+| `commands/app.rs`       | Opens the data folder.                                                                              |
+| `commands/icons.rs`     | App icons for the lists, on a worker thread.                                                        |
+| `commands/developer.rs` | Settings > Developer (shown by "Developer mode"): sample mode, the log, caches, the admin prompt.   |
+| `commands/system.rs`    | The System tab: is Topgrade there, its steps, run or preview one.                                   |
+| `commands/batch.rs`     | Start and stop a batch; find a cut-off one.                                                         |
+| `winget/details.rs`     | Publisher, links and description from `winget show`.                                                |
 
 ## Window: `ui/`
 
