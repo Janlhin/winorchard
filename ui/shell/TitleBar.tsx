@@ -1,11 +1,12 @@
 /**
- * The window's own title bar, drawn like WinUI's: the app name on the left, the settings gear just left of the
+ * The window's own title bar, drawn like WinUI's: the logo and app name on the left, the settings gear just left of the
  * window buttons, and minimize, maximize and close at Windows' sizes (46 × 32). The empty space drags the window
  * and a double-click there maximizes it (Tauri's `data-tauri-drag-region`).
  */
 import { t } from '../i18n/language';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useState } from 'preact/hooks';
+import logo from '../../docs/images/logo.svg';
 import { Glyph, type GlyphName } from '../components/Glyph';
 
 const TEXT = {
@@ -44,7 +45,10 @@ export function TitleBar({
 
   return (
     <header class="flex h-8 shrink-0 items-stretch" data-tauri-drag-region>
-      <span class="pointer-events-none flex items-center pl-4 text-xs">{TEXT.title}</span>
+      <span class="pointer-events-none flex items-center gap-2 pl-4 text-xs">
+        <img src={logo} alt="" class="size-4" />
+        {TEXT.title}
+      </span>
       <span class="grow" data-tauri-drag-region />
       {restart && (
         <button
