@@ -31,18 +31,20 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `winget/mod.rs`        | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                      |
 | `winget/rank.rs`       | Orders search results so the app a person meant comes first.                                       |
 | `winget/errors.rs`     | winget's status names and error codes in plain words.                                              |
+| `winget/details.rs`    | Publisher, links and description from `winget show`.                                               |
 
 ## Window: `ui/`
 
 | File             | What it does                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------- |
 | `main.tsx`       | Starts the window inside TanStack Query's provider.                                      |
-| `App.tsx`        | The layout: list on the left, selected app on the right.                                 |
+| `App.tsx`        | The layout: title bar, tabs and list on the left, selected app on the right.             |
+| `shell/`         | The window's frame: `TitleBar` (own caption buttons, settings gear), `TabStrip`.         |
 | `bindings.ts`    | Generated from the Rust commands. Never edit by hand.                                    |
 | `api/client.ts`  | Turns command results into values or thrown errors.                                      |
 | `api/queries.ts` | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these. |
-| `components/`    | Shared building blocks: `Button`, `AppIcon`.                                             |
-| `updates/`       | The Updates tab: `UpdateList` (left pane) and `UpdateDetail` (right pane).               |
+| `components/`    | Shared building blocks: `Button`, `AppIcon`, `Glyph` (Segoe Fluent Icons).               |
+| `updates/`       | The Updates tab: `UpdateList`, `UpdateDetail`, and `versions.ts` (how versions read).    |
 | `styles/app.css` | Design tokens (`@theme`) and base styles.                                                |
 
 ## Adding things

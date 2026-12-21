@@ -1,34 +1,42 @@
 /*
  * WinOrchard's design tokens and base styles. Every color, radius and font comes from the @theme block below;
- * components use them through Tailwind classes (bg-surface, text-muted, rounded-control…), never raw values.
- * The palette follows Windows 11's dark theme so the window feels at home next to the system's own apps.
+ * components use them through Tailwind classes (bg-layer, text-muted, rounded-control…), never raw values.
+ * The values are Windows 11's own (WinUI's dark theme brushes), so the window matches the system's apps: most fills
+ * are semi-transparent so the Mica backdrop shows through, as it does in WinUI.
  */
 @import 'tailwindcss';
 
 @theme {
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', Consolas, monospace;
+  --font-icons: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
 
-  /* Layers, back to front */
+  /* Backdrop for when Mica is unavailable (Windows 10) */
   --color-window: #202020;
-  --color-pane: #272727;
-  --color-surface: #2d2d2d;
-  --color-surface-hover: #353535;
-  --color-selected: #383838;
-  --color-line: #3a3a3a;
 
-  /* Text */
+  /* Fills over Mica: WinUI's LayerFillColorDefault, CardBackgroundFillColorDefault, Subtle fills */
+  --color-layer: rgb(58 58 58 / 0.3);
+  --color-card: rgb(255 255 255 / 0.05);
+  --color-control: rgb(255 255 255 / 0.06);
+  --color-control-hover: rgb(255 255 255 / 0.08);
+  --color-subtle-hover: rgb(255 255 255 / 0.06);
+  --color-subtle-selected: rgb(255 255 255 / 0.04);
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-control-line: rgb(255 255 255 / 0.09);
+
+  /* Text: WinUI's TextFillColorPrimary, Secondary, Tertiary */
   --color-text: #ffffff;
-  --color-muted: #c5c5c5;
-  --color-faint: #9a9a9a;
+  --color-muted: rgb(255 255 255 / 0.79);
+  --color-faint: rgb(255 255 255 / 0.54);
 
   /* Meaning */
   --color-accent: #60cdff;
-  --color-accent-hover: #5ab9e6;
+  --color-accent-hover: rgb(96 205 255 / 0.9);
   --color-on-accent: #000000;
   --color-success: #6ccb5f;
   --color-caution: #fce100;
   --color-critical: #ff99a4;
+  --color-close-hover: #c42b1c;
 
   --radius-control: 4px;
   --radius-card: 8px;
@@ -42,11 +50,14 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-window);
+  /* Transparent so Mica shows; the window color only appears where Mica can't. */
+  background: transparent;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 14px;
+  line-height: 20px;
   user-select: none;
+  cursor: default;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -54,4 +65,16 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-text);
   outline-offset: 1px;
+}
+
+/* Scrollbars like WinUI's: thin, no track, no arrows. */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.3);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }

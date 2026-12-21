@@ -18,6 +18,7 @@ export const api = {
   searchPackages: (query: string) => unwrap(commands.searchPackages(query)),
   updatePackage: (id: string, source: string) => unwrap(commands.updatePackage(id, source)),
   installPackage: (id: string, source: string) => unwrap(commands.installPackage(id, source)),
+  packageDetails: (id: string, source: string) => unwrap(commands.packageDetails(id, source)),
 };
 
-export type { Package, Outcome } from '../bindings';
+export type { Details, Outcome, Package } from '../bindings';

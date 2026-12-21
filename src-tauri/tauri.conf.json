@@ -16,7 +16,13 @@
         "width": 1086,
         "height": 713,
         "minWidth": 760,
-        "minHeight": 480
+        "minHeight": 480,
+        "decorations": false,
+        "transparent": true,
+        "theme": "Dark",
+        "windowEffects": {
+          "effects": ["mica"]
+        }
       }
     ],
     "security": {

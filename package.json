@@ -31,5 +31,9 @@
     "vite": "^8.0.16"
   },
   "description": "Update, install and manage Windows apps in one place, built on winget.",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nqble/winorchard.git"
+  }
 }

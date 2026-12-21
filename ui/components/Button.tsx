@@ -1,6 +1,6 @@
 /**
- * The app's one button, in the two looks Windows uses: `accent` for the main action on a screen, `standard` for
- * the rest. Icon-only buttons need a `label` so screen readers can name them.
+ * The app's one button, in WinUI's two looks: `accent` for the main action on a screen, `standard` for the rest.
+ * Icon-only buttons need a `label` so screen readers can name them; it also becomes the tooltip.
  */
 import type { ComponentChildren } from 'preact';
 
@@ -10,15 +10,18 @@ type Props = {
   variant?: 'accent' | 'standard';
   disabled?: boolean;
   label?: string;
+  tooltip?: string;
   square?: boolean;
+  minWidth?: number;
 };
 
 const LOOKS = {
-  accent: 'bg-accent text-on-accent hover:bg-accent-hover',
-  standard: 'bg-surface text-text border border-line hover:bg-surface-hover',
+  accent: 'bg-accent text-on-accent hover:bg-accent-hover border border-transparent',
+  standard: 'bg-control text-text border border-control-line hover:bg-control-hover',
 };
 
-export function Button({ children, onClick, variant = 'standard', disabled, label, square }: Props) {
+export function Button(props: Props) {
+  const { children, onClick, variant = 'standard', disabled, label, tooltip, square, minWidth } = props;
   const shape = square ? 'w-8 px-0' : 'px-3';
   return (
     <button
@@ -26,8 +29,9 @@ export function Button({ children, onClick, variant = 'standard', disabled, labe
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      title={label}
-      class={`inline-flex h-8 items-center justify-center gap-2 rounded-control text-sm ${shape} ${LOOKS[variant]} disabled:pointer-events-none disabled:opacity-40`}
+      title={tooltip ?? label}
+      style={minWidth ? { minWidth } : undefined}
+      class={`inline-flex h-8 items-center justify-center gap-2 rounded-control text-sm ${shape} ${LOOKS[variant]} disabled:opacity-40`}
     >
       {children}
     </button>

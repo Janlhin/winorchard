@@ -1,0 +1,69 @@
+/**
+ * The window's own title bar, drawn like WinUI's: the app name on the left, the settings gear just left of the
+ * window buttons, and minimize, maximize and close at Windows' sizes (46 × 32). The empty space drags the window
+ * and a double-click there maximizes it (Tauri's `data-tauri-drag-region`).
+ */
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useEffect, useState } from 'preact/hooks';
+import { Glyph, type GlyphName } from '../components/Glyph';
+
+const TEXT = {
+  title: 'WinOrchard',
+  settings: 'Settings',
+  minimize: 'Minimize',
+  maximize: 'Maximize',
+  restore: 'Restore down',
+  close: 'Close',
+};
+
+export function TitleBar({ onSettings }: { onSettings: () => void }) {
+  const maximized = useMaximized();
+  const appWindow = getCurrentWindow();
+
+  return (
+    <header class="flex h-8 shrink-0 items-stretch" data-tauri-drag-region>
+      <span class="pointer-events-none flex items-center pl-4 text-xs">{TEXT.title}</span>
+      <span class="grow" data-tauri-drag-region />
+      <CaptionButton glyph="settings" label={TEXT.settings} onClick={onSettings} glyphSize={16} />
+      <CaptionButton glyph="minimize" label={TEXT.minimize} onClick={() => appWindow.minimize()} />
+      <CaptionButton
+        glyph={maximized ? 'restore' : 'maximize'}
+        label={maximized ? TEXT.restore : TEXT.maximize}
+        onClick={() => appWindow.toggleMaximize()}
+      />
+      <CaptionButton glyph="close" label={TEXT.close} onClick={() => appWindow.close()} danger />
+    </header>
+  );
+}
+
+type CaptionProps = { glyph: GlyphName; label: string; onClick: () => void; danger?: boolean; glyphSize?: number };
+
+function CaptionButton({ glyph, label, onClick, danger, glyphSize = 10 }: CaptionProps) {
+  const hover = danger ? 'hover:bg-close-hover' : 'hover:bg-subtle-hover';
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      class={`flex w-[46px] items-center justify-center ${hover}`}
+    >
+      <Glyph name={glyph} size={glyphSize} />
+    </button>
+  );
+}
+
+/** Follows the window's maximized state, so the middle button shows maximize or restore. */
+function useMaximized(): boolean {
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    const update = () => appWindow.isMaximized().then(setMaximized);
+    update();
+    const stop = appWindow.onResized(update);
+    return () => {
+      stop.then((unlisten) => unlisten());
+    };
+  }, []);
+  return maximized;
+}

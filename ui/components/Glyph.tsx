@@ -1,0 +1,22 @@
+/**
+ * An icon from Windows' own icon font (Segoe Fluent Icons), the set WinUI apps use. Names map to the font's
+ * code points, so a component asks for `refresh`, not `\uE72C`. Decorative: the button around it carries the name.
+ */
+const GLYPHS = {
+  refresh: '\uE72C',
+  settings: '\uE713',
+  minimize: '\uE921',
+  maximize: '\uE922',
+  restore: '\uE923',
+  close: '\uE8BB',
+};
+
+export type GlyphName = keyof typeof GLYPHS;
+
+export function Glyph({ name, size = 16 }: { name: GlyphName; size?: number }) {
+  return (
+    <span aria-hidden="true" class="font-icons leading-none" style={{ fontSize: size }}>
+      {GLYPHS[name]}
+    </span>
+  );
+}

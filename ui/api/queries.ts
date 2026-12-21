@@ -14,10 +14,16 @@ export const queryClient = new QueryClient({
 
 const keys = {
   updates: ['updates'] as const,
+  details: (pkg: Package) => ['details', pkg.source, pkg.id] as const,
 };
 
 export function useUpdates() {
   return useQuery({ queryKey: keys.updates, queryFn: api.listUpdates });
+}
+
+/** Publisher, links and description from the catalog; null when winget has none. Kept for the session. */
+export function usePackageDetails(pkg: Package) {
+  return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source) });
 }
 
 /** Updates one app; when it worked, the list of updates is fetched again so the app drops off it. */
