@@ -1,0 +1,35 @@
+{
+  "name": "winorchard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:ui": "vite",
+    "build": "tauri build",
+    "build:ui": "tsc && vite build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check:types": "tsc --noEmit",
+    "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "check:format": "prettier --check . && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-shell": "^2.6.0",
+    "preact": "^10.25.1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  },
+  "description": "Update, install and manage Windows apps in one place, built on winget.",
+  "license": "MIT"
+}

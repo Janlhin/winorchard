@@ -1,0 +1,32 @@
+// Hide the console window in release builds.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+//! WinOrchard: entry point. Builds the app and registers the commands the window can call.
+//! See docs/ARCHITECTURE.md for how the pieces fit together.
+
+mod app_info;
+mod commands;
+mod debug;
+mod powershell;
+mod winget;
+
+fn main() {
+    debug::log(&format!("{} {} started", app_info::NAME, app_info::VERSION));
+    let commands = commands::builder();
+
+    // Development builds keep ui/bindings.ts in step with the Rust commands and types.
+    #[cfg(debug_assertions)]
+    commands
+        .export(
+            // The generated file declares helpers it doesn't always use; our strict unused-name checks skip it.
+            specta_typescript::Typescript::default().header("// @ts-nocheck"),
+            "../ui/bindings.ts",
+        )
+        .expect("could not write ui/bindings.ts");
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(commands.invoke_handler())
+        .run(tauri::generate_context!())
+        .expect("error while running WinOrchard");
+}

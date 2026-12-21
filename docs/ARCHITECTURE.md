@@ -1,0 +1,54 @@
+# Architecture
+
+How WinOrchard fits together, and where every file lives. Keep this map true: a change that adds, moves or removes a
+file updates it in the same commit.
+
+## The two halves
+
+```
+ window (ui/, Preact + TypeScript)            Rust process (src-tauri/)
+ ┌───────────────────────────────┐   Tauri   ┌─────────────────────────────┐
+ │ screens → api/queries.ts      │ commands  │ commands/ → winget/          │
+ │   (TanStack Query)            │ ────────► │   → powershell.rs            │
+ │ api/client.ts → bindings.ts   │ ◄──────── │       → pwsh + Microsoft.    │
+ └───────────────────────────────┘  results  │         WinGet.Client        │
+                                             └─────────────────────────────┘
+```
+
+The window never touches the system. It asks the Rust side through commands, whose TypeScript types tauri-specta
+generates into `ui/bindings.ts` each time a development build starts.
+
+## Rust: `src-tauri/src/`
+
+| File                   | What it does                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `main.rs`              | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window. |
+| `app_info.rs`          | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                             |
+| `debug.rs`             | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                  |
+| `powershell.rs`        | Runs a PowerShell script with no console window; user input goes in environment variables.         |
+| `commands/mod.rs`      | The list of commands the window may call.                                                          |
+| `commands/packages.rs` | Updates, search, update and install, each on a worker thread.                                      |
+| `winget/mod.rs`        | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                      |
+| `winget/rank.rs`       | Orders search results so the app a person meant comes first.                                       |
+| `winget/errors.rs`     | winget's status names and error codes in plain words.                                              |
+
+## Window: `ui/`
+
+| File             | What it does                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `main.tsx`       | Starts the window inside TanStack Query's provider.                                      |
+| `App.tsx`        | The layout: list on the left, selected app on the right.                                 |
+| `bindings.ts`    | Generated from the Rust commands. Never edit by hand.                                    |
+| `api/client.ts`  | Turns command results into values or thrown errors.                                      |
+| `api/queries.ts` | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these. |
+| `components/`    | Shared building blocks: `Button`, `AppIcon`.                                             |
+| `updates/`       | The Updates tab: `UpdateList` (left pane) and `UpdateDetail` (right pane).               |
+| `styles/app.css` | Design tokens (`@theme`) and base styles.                                                |
+
+## Adding things
+
+- **A command:** a function in the right `commands/` file with `#[tauri::command]` and `#[specta::specta]`, listed in
+  `commands/mod.rs`; its work in its own module. Run the app once to regenerate `ui/bindings.ts`, then add it to
+  `api/client.ts` and a hook in `api/queries.ts`.
+- **A tab:** a folder in `ui/` with its list and detail components, and a place in `App.tsx`.
+- **A color or size:** a token in `styles/app.css`, used through its Tailwind class.

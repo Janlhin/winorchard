@@ -1,0 +1,234 @@
+//! Everything WinOrchard asks winget: installed apps with updates, catalog search, update and install.
+//! Talks to winget through the Microsoft.WinGet.Client PowerShell module (structured results, not console text).
+//! Ranking search results is in `rank.rs`; turning winget's error codes into plain words is in `errors.rs`.
+
+pub mod details;
+pub mod errors;
+pub mod rank;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use crate::{debug, powershell};
+
+/// Every script starts like this: stop on the first error, print UTF-8, load winget's module.
+const PRELUDE: &str = "$ErrorActionPreference='Stop';\
+    [Console]::OutputEncoding=[Text.Encoding]::UTF8;\
+    Import-Module Microsoft.WinGet.Client;";
+
+/// The most search results winget is asked for.
+const MAX_SEARCH_RESULTS: u32 = 50;
+
+/// An app as the window shows it: installed (with an update) or found in the catalog.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Package {
+    pub name: String,
+    pub id: String,
+    /// Installed version for an update, catalog version for a search result. "Unknown" when Windows can't tell.
+    pub version: String,
+    /// The newer version, for updates only.
+    pub available: Option<String>,
+    /// "winget" or "msstore".
+    pub source: String,
+}
+
+/// How an update or install ended.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Outcome {
+    pub success: bool,
+    /// Plain words for a person; empty on success.
+    pub message: String,
+    pub restart_needed: bool,
+    /// winget's own error code, like "0x8A15005F", for searching.
+    pub code: Option<String>,
+}
+
+/// One row as the PowerShell scripts print it (PascalCase keys).
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Row {
+    name: String,
+    id: String,
+    version: Option<String>,
+    available: Option<String>,
+    source: Option<String>,
+}
+
+/// Installed apps that have a newer version, sorted by name.
+pub fn list_updates() -> Result<Vec<Package>, String> {
+    let script = format!(
+        "{PRELUDE}@(Get-WinGetPackage | Where-Object IsUpdateAvailable | ForEach-Object {{\
+         [pscustomobject]@{{Name=$_.Name;Id=$_.Id;Version=[string]$_.InstalledVersion;\
+         Available=[string]($_.AvailableVersions | Select-Object -First 1);Source=[string]$_.Source}}\
+         }}) | ConvertTo-Json -Depth 3 -Compress"
+    );
+    debug::timed(
+        "winget updates",
+        || powershell::run(&script, &[]).and_then(|json| parse_rows(&json)),
+        |found| format!("{} found", found.len()),
+    )
+}
+
+/// Catalog search, best matches first (see `rank.rs`).
+pub fn search(query: &str) -> Result<Vec<Package>, String> {
+    let script = format!(
+        "{PRELUDE}@(Find-WinGetPackage -Query $env:WINORCHARD_QUERY | Select-Object -First {MAX_SEARCH_RESULTS} | \
+         ForEach-Object {{[pscustomobject]@{{Name=$_.Name;Id=$_.Id;Version=[string]$_.Version;\
+         Available=$null;Source=[string]$_.Source}}}}) | ConvertTo-Json -Depth 3 -Compress"
+    );
+    let results = debug::timed(
+        &format!("winget search \"{query}\""),
+        || powershell::run(&script, &[("WINORCHARD_QUERY", query)]).and_then(|json| parse_rows(&json)),
+        |found| format!("{} results", found.len()),
+    )?;
+    Ok(rank::best_first(results, query))
+}
+
+/// Whether to update an installed app or install a new one.
+#[derive(Debug, Clone, Copy)]
+pub enum Action {
+    Update,
+    Install,
+}
+
+/// Updates or installs one app, silently. Runs with the current user's rights.
+pub fn run_action(action: Action, id: &str, source: &str) -> Outcome {
+    let cmdlet = match action {
+        Action::Update => "Update-WinGetPackage",
+        Action::Install => "Install-WinGetPackage",
+    };
+    let script = format!(
+        "{PRELUDE}$a=@{{Id=$env:WINORCHARD_ID;MatchOption='Equals';Mode='Silent'}};\
+         if($env:WINORCHARD_SOURCE){{$a.Source=$env:WINORCHARD_SOURCE}};\
+         $r={cmdlet} @a;\
+         $c=if($r.ExtendedErrorCode){{'0x{{0:X8}}' -f $r.ExtendedErrorCode.HResult}}else{{''}};\
+         [pscustomobject]@{{Status=[string]$r.Status;Reboot=[bool]$r.RebootRequired;Code=$c;\
+         Detail=[string]$r.ExtendedErrorCode.Message}} | ConvertTo-Json -Compress"
+    );
+    let env = [("WINORCHARD_ID", id), ("WINORCHARD_SOURCE", source)];
+    let result = debug::timed(
+        &format!("{cmdlet} {id}"),
+        || powershell::run(&script, &env).and_then(|json| parse_outcome(&json)),
+        describe_outcome,
+    );
+    result.unwrap_or_else(|message| Outcome {
+        success: false,
+        message,
+        restart_needed: false,
+        code: None,
+    })
+}
+
+fn describe_outcome(outcome: &Outcome) -> String {
+    let status = if outcome.success {
+        "Ok".to_string()
+    } else {
+        outcome.message.clone()
+    };
+    if outcome.restart_needed {
+        format!("{status} (restart needed)")
+    } else {
+        status
+    }
+}
+
+/// What an update script prints.
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct RawOutcome {
+    status: String,
+    reboot: bool,
+    code: Option<String>,
+    detail: Option<String>,
+}
+
+fn parse_outcome(json: &str) -> Result<Outcome, String> {
+    let raw: RawOutcome =
+        serde_json::from_str(json.trim()).map_err(|e| format!("Unexpected answer from winget: {e}"))?;
+    let code = raw.code.filter(|c| !c.is_empty());
+    if raw.status == "Ok" {
+        return Ok(Outcome {
+            success: true,
+            message: String::new(),
+            restart_needed: raw.reboot,
+            code: None,
+        });
+    }
+    let message = errors::explain(&raw.status, code.as_deref(), raw.detail.as_deref());
+    Ok(Outcome {
+        success: false,
+        message,
+        restart_needed: raw.reboot,
+        code,
+    })
+}
+
+/// ConvertTo-Json prints nothing for no results and a bare object for one; accept all three shapes.
+fn parse_rows(json: &str) -> Result<Vec<Package>, String> {
+    let json = json.trim();
+    if json.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<Row> = if json.starts_with('{') {
+        vec![serde_json::from_str(json).map_err(|e| e.to_string())?]
+    } else {
+        serde_json::from_str(json).map_err(|e| e.to_string())?
+    };
+    let mut packages: Vec<Package> = rows.into_iter().map(to_package).collect();
+    packages.sort_by_key(|p| p.name.to_lowercase());
+    Ok(packages)
+}
+
+fn to_package(row: Row) -> Package {
+    Package {
+        name: row.name,
+        id: row.id,
+        version: row.version.unwrap_or_default(),
+        available: row.available.filter(|a| !a.is_empty()),
+        source: row.source.unwrap_or_default(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_output_means_no_packages() {
+        assert!(parse_rows("  \r\n").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_single_result_comes_back_as_an_object() {
+        let json = r#"{"Name":"OBS Studio","Id":"OBSProject.OBSStudio","Version":"33.0.1","Available":"33.0.3","Source":"winget"}"#;
+        let packages = parse_rows(json).unwrap();
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].available.as_deref(), Some("33.0.3"));
+    }
+
+    #[test]
+    fn rows_are_sorted_by_name_and_empty_available_is_none() {
+        let json = r#"[{"Name":"zoom","Id":"Zoom.Zoom","Version":"1","Available":"","Source":"winget"},
+                       {"Name":"Blender","Id":"BlenderFoundation.Blender","Version":"5.1.2","Available":"5.1.3","Source":"winget"}]"#;
+        let packages = parse_rows(json).unwrap();
+        assert_eq!(packages[0].name, "Blender");
+        assert_eq!(packages[1].available, None);
+    }
+
+    #[test]
+    fn a_failed_update_gets_plain_words_and_its_code() {
+        let json = r#"{"Status":"InstallError","Reboot":false,"Code":"0x8A15005F","Detail":""}"#;
+        let outcome = parse_outcome(json).unwrap();
+        assert!(!outcome.success);
+        assert!(outcome.message.contains("install folder"));
+        assert_eq!(outcome.code.as_deref(), Some("0x8A15005F"));
+    }
+
+    #[test]
+    fn a_successful_update_keeps_the_restart_flag() {
+        let outcome = parse_outcome(r#"{"Status":"Ok","Reboot":true,"Code":"","Detail":""}"#).unwrap();
+        assert!(outcome.success && outcome.restart_needed);
+    }
+}

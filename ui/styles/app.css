@@ -1,0 +1,57 @@
+/*
+ * WinOrchard's design tokens and base styles. Every color, radius and font comes from the @theme block below;
+ * components use them through Tailwind classes (bg-surface, text-muted, rounded-control…), never raw values.
+ * The palette follows Windows 11's dark theme so the window feels at home next to the system's own apps.
+ */
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, monospace;
+
+  /* Layers, back to front */
+  --color-window: #202020;
+  --color-pane: #272727;
+  --color-surface: #2d2d2d;
+  --color-surface-hover: #353535;
+  --color-selected: #383838;
+  --color-line: #3a3a3a;
+
+  /* Text */
+  --color-text: #ffffff;
+  --color-muted: #c5c5c5;
+  --color-faint: #9a9a9a;
+
+  /* Meaning */
+  --color-accent: #60cdff;
+  --color-accent-hover: #5ab9e6;
+  --color-on-accent: #000000;
+  --color-success: #6ccb5f;
+  --color-caution: #fce100;
+  --color-critical: #ff99a4;
+
+  --radius-control: 4px;
+  --radius-card: 8px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-window);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Keyboard focus is always visible; mouse clicks don't leave a ring behind. */
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}

@@ -1,0 +1,9 @@
+# Decisions
+
+Choices already made, one file each, so nobody has to argue them again. Each says what was decided, why, and what
+was given up. To change one, add a new decision that replaces it; don't rewrite history.
+
+| #                                                    | Decision                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| [0001](0001-tauri-preact-typescript.md)              | Tauri 2 with Preact, TypeScript and Tailwind                 |
+| [0002](0002-winget-through-its-powershell-module.md) | winget through its PowerShell module, not its console output |
