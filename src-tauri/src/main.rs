@@ -13,10 +13,14 @@ mod icons;
 mod per_user;
 mod powershell;
 mod sample;
+mod single_instance;
 mod topgrade;
 mod winget;
 
 fn main() {
+    let Some(instance) = single_instance::claim() else {
+        return;
+    };
     debug::log(&format!("{} {} started", app_info::NAME, app_info::VERSION));
     let commands = commands::builder();
 
@@ -41,6 +45,7 @@ fn main() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
             commands.mount_events(app);
+            instance.show_window_on_signal(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -23,6 +23,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | File                    | What it does                                                                                       |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `main.rs`               | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window. |
+| `single_instance.rs`    | Lets the app open only once: a second start shows the open window instead.                         |
 | `app_info.rs`           | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                             |
 | `debug.rs`              | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                  |
 | `powershell.rs`         | Runs a PowerShell script with no console window; user input goes in environment variables.         |
