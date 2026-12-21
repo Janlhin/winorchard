@@ -26,8 +26,9 @@ render(
 setTimeout(() => {
   void getCurrentWindow().show();
   async function loadUpdates() {
-    if (import.meta.env.DEV) await initDeveloperMode().catch(() => undefined);
-    await showCachedUpdates(readPreferences().checkOnLaunch);
+    const preferences = readPreferences();
+    await initDeveloperMode(preferences.developerMode).catch(() => undefined);
+    await showCachedUpdates(preferences.checkOnLaunch);
   }
   void loadUpdates();
 });

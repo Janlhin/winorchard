@@ -113,7 +113,7 @@ npm run dev
 | `npm run check:types` | Type-checks the window's code.                        |
 | `npm run build`       | Builds the installer into `src-tauri/target/release`. |
 
-Development builds have a **Developer** section in Settings with sample data, so you can try every screen without
+Turn on **Developer mode** in Settings to get sample data and simulated runs, so you can try every screen without
 touching your PC.
 
 ### Learn the code

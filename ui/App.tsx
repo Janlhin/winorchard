@@ -75,7 +75,6 @@ export function App() {
   const interrupted = useInterruptedBatch(packages, setSelection);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
     const resetSelections = () => {
       discover.setSelected(null);
       system.setSelected(null);
@@ -126,11 +125,9 @@ export function App() {
         restartDisabled={isBusy(batch) || mutations > 0 || appUpdate.status === 'installing'}
         onSettings={() => setSettingsOpen((open) => !open)}
       />
-      {import.meta.env.DEV && (
-        <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
-          {t('Sample data is on. Updates and installs are simulated.')}
-        </p>
-      )}
+      <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
+        {t('Sample data is on. Updates and installs are simulated.')}
+      </p>
       {settingsOpen && (
         <Settings
           appUpdate={appUpdate}

@@ -1,4 +1,4 @@
-/** Debug-only controls and on-demand local log viewer, based on the WinUI Developer section. */
+/** Settings > Developer, shown by "Developer mode": sample data, caches, the administrator prompt and the log. */
 import { t } from '../i18n/language';
 import { useIsFetching } from '@tanstack/react-query';
 import { useEffect, useState } from 'preact/hooks';
@@ -6,15 +6,17 @@ import { queryClient, showCachedUpdates } from '../api/queries';
 import { commands } from '../bindings';
 import { Button } from '../components/Button';
 
-const KEY = 'winorchard.developer.v1';
 type Options = { sample: boolean; failures: boolean };
+
+const OFF: Options = { sample: false, failures: false };
+const KEY = 'winorchard.developer.v1';
 
 export function developerOptions(): Options {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     return { sample: saved.sample === true, failures: saved.failures === true };
   } catch {
-    return { sample: false, failures: false };
+    return OFF;
   }
 }
 
@@ -22,10 +24,31 @@ export function reportSampleMode(active: boolean) {
   document.documentElement.dataset.sampleMode = String(active);
 }
 
-export async function initDeveloperMode() {
-  const options = developerOptions();
-  const result = await commands.developerConfigure(options.sample, options.failures);
-  if (result.status === 'ok') reportSampleMode(result.data);
+/** At startup: applies the saved options, or none of them while "Developer mode" is off. */
+export async function initDeveloperMode(enabled: boolean) {
+  const options = enabled ? developerOptions() : OFF;
+  reportSampleMode(await commands.developerConfigure(options.sample, options.failures));
+}
+
+/** Applies and saves new options, and swaps every list between real and sample apps. Returns whether sample mode is on. */
+async function applyOptions(next: Options): Promise<boolean> {
+  const wasActive = document.documentElement.dataset.sampleMode === 'true';
+  await queryClient.cancelQueries();
+  const active = await commands.developerConfigure(next.sample, next.failures);
+  localStorage.setItem(KEY, JSON.stringify(next));
+  reportSampleMode(active);
+  if (active !== wasActive) {
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'updates' });
+    queryClient.setQueryData(['updates'], []);
+    window.dispatchEvent(new Event('winorchard:sample-mode'));
+    await showCachedUpdates(true);
+  }
+  return active;
+}
+
+/** For when "Developer mode" is switched off: sample apps must not stay behind where nothing can turn them off. */
+export async function turnOffDeveloperOptions() {
+  await applyOptions(OFF);
 }
 
 const TEXT = {
@@ -33,7 +56,7 @@ const TEXT = {
     return t('Developer');
   },
   get description() {
-    return t('These tools are available only in development builds.');
+    return t('For testing WinOrchard. Nothing here installs or updates your apps.');
   },
   get sample() {
     return t('Use sample data');
@@ -113,19 +136,9 @@ export function Developer({ busy, resetSettings }: Props) {
   }
 
   async function change(next: Options) {
-    await queryClient.cancelQueries();
-    const result = await commands.developerConfigure(next.sample, next.failures);
-    if (result.status === 'error') throw new Error(result.error);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    const active = await applyOptions(next);
     setOptions(next);
-    setForced(result.data && !next.sample);
-    reportSampleMode(result.data);
-    if (options.sample !== next.sample) {
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'updates' });
-      queryClient.setQueryData(['updates'], []);
-      await showCachedUpdates(true);
-      window.dispatchEvent(new Event('winorchard:sample-mode'));
-    }
+    setForced(active && !next.sample);
   }
 
   async function clear() {
@@ -184,7 +197,7 @@ export function Developer({ busy, resetSettings }: Props) {
           disabled={disabled}
           onClick={() =>
             task(async () => {
-              await change({ sample: false, failures: false });
+              await change(OFF);
               resetSettings();
               setMessage(TEXT.resetDone);
             })

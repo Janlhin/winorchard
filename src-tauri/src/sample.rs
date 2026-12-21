@@ -1,6 +1,6 @@
 //! Sample mode, for trying the screens without touching the PC: made-up apps and System tab tools, and actions that
-//! only pretend (optionally failing, to see error states). Only development builds can switch it on (Settings >
-//! Developer, or the `--sample` argument); the commands check `Sample::active` before doing real work.
+//! only pretend (optionally failing, to see error states). It is switched on in Settings > Developer (shown by
+//! "Developer mode") or with the `--sample` argument; the commands check `Sample::active` before doing real work.
 //! Tauri manages one `Sample` for the whole app (see `main.rs`).
 
 use std::sync::Mutex;
@@ -56,7 +56,7 @@ pub fn is_sample_id(id: &str) -> bool {
 
 impl Sample {
     pub fn active(&self) -> bool {
-        cfg!(debug_assertions) && self.mode.load(Ordering::Relaxed) != OFF
+        self.mode.load(Ordering::Relaxed) != OFF
     }
 
     /// Switches sample mode; `--sample` on the command line keeps it on. Returns whether it is on now.

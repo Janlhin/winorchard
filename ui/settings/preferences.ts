@@ -10,6 +10,8 @@ export type Preferences = {
   showUnknownVersions: boolean;
   showSystemTab: boolean;
   checkAppUpdates: boolean;
+  /** Shows the Developer section in Settings. */
+  developerMode: boolean;
   skipped: Record<string, string>;
   selfUpdating: string[];
 };
@@ -23,6 +25,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showUnknownVersions: true,
   showSystemTab: true,
   checkAppUpdates: true,
+  developerMode: false,
   skipped: {},
   selfUpdating: [],
 };
@@ -48,6 +51,7 @@ export function readPreferences(): Preferences {
       showUnknownVersions: stored.showUnknownVersions !== false,
       showSystemTab: stored.showSystemTab !== false,
       checkAppUpdates: stored.checkAppUpdates !== false,
+      developerMode: stored.developerMode === true,
       skipped: stored.skipped && typeof stored.skipped === 'object' ? stored.skipped : {},
       selfUpdating: Array.isArray(stored.selfUpdating) ? stored.selfUpdating : [],
     };

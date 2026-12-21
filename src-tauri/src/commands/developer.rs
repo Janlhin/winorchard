@@ -1,5 +1,5 @@
-//! Settings > Developer: sample mode, the log, clearing caches and trying the administrator prompt. Release builds
-//! refuse every one of these. Sample mode itself is in `sample.rs`.
+//! Settings > Developer: sample mode, the log, clearing caches and trying the administrator prompt. The window
+//! shows them when "Developer mode" is on. None of them installs or updates anything. Sample mode is in `sample.rs`.
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -13,14 +13,6 @@ use crate::{app_info, winget};
 /// How many of the log's last lines Settings shows.
 const LOG_LINES_SHOWN: usize = 250;
 
-fn available() -> Result<(), String> {
-    if cfg!(debug_assertions) {
-        Ok(())
-    } else {
-        Err("Developer tools are available in debug builds.".into())
-    }
-}
-
 fn log_file() -> PathBuf {
     app_info::data_dir().join("logs/app.log")
 }
@@ -28,16 +20,14 @@ fn log_file() -> PathBuf {
 /// Switches sample mode; returns whether it is on (the `--sample` argument keeps it on).
 #[tauri::command]
 #[specta::specta]
-pub fn developer_configure(sample: State<'_, Sample>, on: bool, failures: bool) -> Result<bool, String> {
-    available()?;
-    Ok(sample.configure(on, failures))
+pub fn developer_configure(sample: State<'_, Sample>, on: bool, failures: bool) -> bool {
+    sample.configure(on, failures)
 }
 
 /// The last lines of the log, oldest first.
 #[tauri::command]
 #[specta::specta]
 pub fn developer_log() -> Result<String, String> {
-    available()?;
     let text = match std::fs::read_to_string(log_file()) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(String::new()),
@@ -51,7 +41,6 @@ pub fn developer_log() -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub fn developer_open_log(app: AppHandle) -> Result<(), String> {
-    available()?;
     let file = log_file();
     if !file.is_file() {
         return Err("There is no log file yet.".into());
@@ -65,7 +54,6 @@ pub fn developer_open_log(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub fn developer_clear_cache() -> Result<(), String> {
-    available()?;
     for file in [winget::cache::default_file(), winget::cache::installed_file()] {
         match std::fs::remove_file(file) {
             Ok(()) => {}
@@ -81,7 +69,6 @@ pub fn developer_clear_cache() -> Result<(), String> {
 #[specta::specta]
 pub async fn developer_admin_prompt(sample: State<'_, Sample>) -> Result<String, String> {
     use crate::elevated::{Helper, Start};
-    available()?;
     if sample.active() {
         return Err("Turn off sample data to test the Windows prompt.".into());
     }
