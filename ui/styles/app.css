@@ -5,6 +5,7 @@
  * are semi-transparent so the Mica backdrop shows through, as it does in WinUI.
  */
 @import 'tailwindcss';
+@import './motion.css';
 
 @theme {
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;

@@ -10,6 +10,7 @@ import type { ComponentChildren } from 'preact';
 import type { Details, Package } from '../api/client';
 import { usePackageDetails, useUpdatePackage } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
+import { BusyBar } from '../components/Busy';
 import { Button } from '../components/Button';
 import { versionText } from './versions';
 
@@ -88,7 +89,7 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
   const publisher = details.data?.publisher;
 
   return (
-    <article class="flex flex-col p-8 pt-4">
+    <article class="motion-rise flex flex-col p-8 pt-4">
       <header class="flex items-center gap-4">
         <AppIcon name={pkg.name} id={pkg.id} size={64} icon={icon} />
         <div class="min-w-0">
@@ -123,6 +124,7 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
         </Button>
       </div>
 
+      {update.isPending && <BusyBar />}
       {update.data && (
         <Result success={update.data.success} restart={update.data.restartNeeded} message={update.data.message} />
       )}
@@ -146,7 +148,9 @@ export function DetailsCard({ pkg, details, loading }: CardProps) {
           {TEXT.loading}
         </p>
       )}
-      {details?.description && <p class="mb-4 wrap-break-word text-muted select-text">{details.description}</p>}
+      {details?.description && (
+        <p class="motion-rise mb-4 wrap-break-word text-muted select-text">{details.description}</p>
+      )}
       <dl class="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
         <Row label={TEXT.publisher}>{details?.publisher ?? <Faint>{missing}</Faint>}</Row>
         <Row label={TEXT.website}>
@@ -199,7 +203,7 @@ function Result({ success, restart, message }: { success: boolean; restart: bool
   const text = success ? (restart ? TEXT.restart : TEXT.done) : diagnosticText(message);
   const color = success ? 'text-success' : 'text-critical';
   return (
-    <p role="status" class={`mt-4 rounded-card border border-line bg-card p-3 ${color} select-text`}>
+    <p role="status" class={`motion-rise mt-4 rounded-card border border-line bg-card p-3 ${color} select-text`}>
       {text}
     </p>
   );

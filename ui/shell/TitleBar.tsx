@@ -55,7 +55,7 @@ export function TitleBar({
           type="button"
           disabled={restartDisabled}
           onClick={restart}
-          class="px-2 text-xs text-accent hover:bg-subtle-hover disabled:opacity-40"
+          class="motion-rise px-2 text-xs text-accent hover:bg-subtle-hover disabled:opacity-40"
         >
           {TEXT.restartUpdate}
         </button>

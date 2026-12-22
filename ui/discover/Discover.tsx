@@ -15,6 +15,7 @@ import {
   useUpdatePackage,
 } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
+import { BusyBar, BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
 import { DetailsCard } from '../updates/UpdateDetail';
@@ -141,7 +142,8 @@ function SearchStatus({ state }: { state: DiscoverState }) {
   if (!query) return <p class="px-4 pt-2 text-sm text-muted">{TEXT.start}</p>;
   if (search.isFetching) {
     return (
-      <p role="status" class="px-4 text-sm text-muted">
+      <p role="status" class="flex items-center gap-2 px-4 text-sm text-muted">
+        <BusyRing />
         {TEXT.loading}
       </p>
     );
@@ -167,14 +169,14 @@ function ResultRow({ pkg, state }: { pkg: Package; state: DiscoverState }) {
   const selected = samePackage(state.selected, pkg);
   const installed = installedCopy(state, pkg);
   return (
-    <li class="py-[2px]">
+    <li class="motion-rise py-[2px]">
       <button
         type="button"
         aria-pressed={selected}
         onClick={() => state.setSelected(pkg)}
         class="relative flex w-full items-center gap-3 rounded-control px-3 py-[9px] text-left hover:bg-subtle-hover aria-pressed:bg-subtle-selected"
       >
-        {selected && <span class="absolute left-0 h-4 w-[3px] rounded-full bg-accent" />}
+        {selected && <span class="motion-grow-y absolute left-0 h-4 w-[3px] rounded-full bg-accent" />}
         <AppIcon name={pkg.name} id={pkg.id} icon={state.icons?.[pkg.id.toLowerCase()]} />
         <span class="min-w-0 grow">
           <span class="block truncate">{pkg.name}</span>
@@ -225,7 +227,7 @@ type EntryProps = {
 function CatalogEntry({ pkg, installed, install, busy, icon }: EntryProps) {
   const details = usePackageDetails(pkg);
   return (
-    <article class="flex flex-col p-8 pt-4">
+    <article class="motion-rise flex flex-col p-8 pt-4">
       <header class="flex items-center gap-4">
         <AppIcon name={pkg.name} id={pkg.id} size={64} icon={icon} />
         <div class="min-w-0">
@@ -273,6 +275,7 @@ function InstallAction({ pkg, install, busy }: { pkg: Package; install: Discover
           {same && install.isPending ? TEXT.installing : TEXT.install}
         </Button>
       </div>
+      {same && install.isPending && <BusyBar />}
       {message && <ResultNote message={message} />}
     </>
   );
@@ -306,6 +309,7 @@ function InstalledAction({ installed, busy }: { installed: Package; busy: boolea
           {update.isPending ? TEXT.updating : TEXT.updateTo(installed.available)}
         </Button>
       </div>
+      {update.isPending && <BusyBar />}
       {message && <ResultNote message={message} />}
     </>
   );
@@ -313,7 +317,7 @@ function InstalledAction({ installed, busy }: { installed: Package; busy: boolea
 
 function ResultNote({ message }: { message: string }) {
   return (
-    <p role="status" class="mt-4 rounded-card border border-line bg-card p-3 select-text">
+    <p role="status" class="motion-rise mt-4 rounded-card border border-line bg-card p-3 select-text">
       {diagnosticText(message)}
     </p>
   );

@@ -58,7 +58,9 @@ function TabButton({ tab, selected, onSelect }: { tab: Tab; selected: boolean; o
       class={`relative rounded-control px-3 py-[6px] text-sm hover:bg-subtle-hover ${selected ? '' : 'text-muted'}`}
     >
       {TEXT[tab]}
-      {selected && <span class="absolute bottom-0 left-1/2 h-[3px] w-4 -translate-x-1/2 rounded-full bg-accent" />}
+      {selected && (
+        <span class="motion-grow-x absolute bottom-0 left-1/2 h-[3px] w-4 -translate-x-1/2 rounded-full bg-accent" />
+      )}
     </button>
   );
 }

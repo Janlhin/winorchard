@@ -22,7 +22,7 @@ export function InfoBar({
 }) {
   const look = LOOKS[severity];
   return (
-    <div role="status" class="flex gap-3 rounded-card border border-line bg-card p-3">
+    <div role="status" class="motion-rise flex gap-3 rounded-card border border-line bg-card p-3">
       <span class={`pt-[2px] ${look.color}`}>
         <Glyph name={look.glyph} size={16} />
       </span>
