@@ -105,7 +105,7 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
   }
 
   return (
-    <main class="motion-rise flex min-h-0 grow flex-col px-3 pb-3">
+    <main class="motion-rise-inside flex min-h-0 grow flex-col px-3 pb-3">
       <header class="mb-2 flex items-center gap-2">
         <Button square label={TEXT.back} onClick={onClose}>
           ←

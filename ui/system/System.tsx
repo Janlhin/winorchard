@@ -233,7 +233,7 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
   const { selected, preview, run, steps, availability } = state;
   if (availability.data === false) return <Setup state={state} busy={busy} />;
   return (
-    <section class="motion-rise p-8">
+    <section class="motion-rise-inside p-8">
       {selected ? (
         <header key={selected.name} class="motion-rise mb-5 flex items-center gap-4">
           <span class="flex size-16 items-center justify-center rounded-card bg-control text-accent">
