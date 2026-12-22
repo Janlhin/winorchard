@@ -64,6 +64,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `bindings.ts`            | Generated from the Rust commands. Never edit by hand.                                                |
 | `api/client.ts`          | Turns command results into values or thrown errors.                                                  |
 | `api/queries.ts`         | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.             |
+| `api/updateRun.ts`       | One app's update progress and result, kept while other apps or tabs are on screen.                   |
 | `components/`            | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `InfoBar`.       |
 | `motion/`                | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).          |
 | `settings/`              | Appearance, update preferences and the signed release updater.                                       |

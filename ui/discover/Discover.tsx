@@ -283,7 +283,7 @@ function InstallAction({ pkg, install, busy }: { pkg: Package; install: Discover
 
 /** Up to date: a plain note. A newer version: Update, as on the Updates tab. */
 function InstalledAction({ installed, busy }: { installed: Package; busy: boolean }) {
-  const update = useUpdatePackage();
+  const update = useUpdatePackage(installed);
   const updated = update.data?.success === true;
   const message = update.error?.message ?? resultMessage(update.data, TEXT.updated);
   if (!installed.available || updated) {
@@ -300,12 +300,7 @@ function InstalledAction({ installed, busy }: { installed: Package; busy: boolea
   return (
     <>
       <div class="mt-6">
-        <Button
-          variant="accent"
-          minWidth={120}
-          disabled={busy || update.isPending}
-          onClick={() => update.mutate(installed)}
-        >
+        <Button variant="accent" minWidth={120} disabled={busy || update.isPending} onClick={update.start}>
           {update.isPending ? TEXT.updating : TEXT.updateTo(installed.available)}
         </Button>
       </div>

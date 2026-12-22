@@ -84,7 +84,7 @@ export function UpdateDetail({ pkg, ...actions }: { pkg: Package | null } & Acti
 
 /** Keyed by app id, so the result of one app's update doesn't show on the next app. */
 function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & Actions) {
-  const update = useUpdatePackage();
+  const update = useUpdatePackage(pkg);
   const details = usePackageDetails(pkg);
   const publisher = details.data?.publisher;
 
@@ -106,7 +106,7 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
       </dl>
 
       <div class="mt-6 flex gap-3">
-        <Button variant="accent" minWidth={120} disabled={busy || update.isPending} onClick={() => update.mutate(pkg)}>
+        <Button variant="accent" minWidth={120} disabled={busy || update.isPending} onClick={update.start}>
           {update.isPending ? TEXT.updating : TEXT.update}
         </Button>
         <Button disabled={busy || update.isPending || !pkg.available} onClick={() => onSkip(pkg)}>
@@ -128,7 +128,7 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
       {update.data && (
         <Result success={update.data.success} restart={update.data.restartNeeded} message={update.data.message} />
       )}
-      {update.isError && <Result success={false} restart={false} message={update.error.message} />}
+      {update.error && <Result success={false} restart={false} message={update.error.message} />}
 
       <h2 class="mt-8 mb-2 font-semibold">{TEXT.details}</h2>
       <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} />

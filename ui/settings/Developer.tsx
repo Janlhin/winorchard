@@ -41,6 +41,7 @@ async function applyOptions(next: Options): Promise<boolean> {
   if (active !== wasActive) {
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'updates' });
     queryClient.setQueryData(['updates'], []);
+    queryClient.getMutationCache().clear();
     window.dispatchEvent(new Event('winorchard:sample-mode'));
     await showCachedUpdates(true);
   }

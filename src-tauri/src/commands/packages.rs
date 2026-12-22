@@ -52,6 +52,7 @@ pub async fn search_packages(sample: State<'_, Sample>, query: String) -> Result
 #[specta::specta]
 pub async fn update_package(sample: State<'_, Sample>, id: String, source: String) -> Result<Outcome, String> {
     if sample.active() || sample::is_sample_id(&id) {
+        on_worker(|| std::thread::sleep(sample::RUN_TIME)).await?;
         return Ok(sample.action(&id, true));
     }
     on_worker(move || winget::run_action(Action::Update, &id, &source)).await
@@ -63,6 +64,7 @@ pub async fn update_package(sample: State<'_, Sample>, id: String, source: Strin
 #[specta::specta]
 pub async fn install_package(sample: State<'_, Sample>, pkg: Package) -> Result<Outcome, String> {
     if sample.active() || sample::is_sample_id(&pkg.id) {
+        on_worker(|| std::thread::sleep(sample::RUN_TIME)).await?;
         return Ok(sample.action(&pkg.id, false));
     }
     on_worker(move || {
