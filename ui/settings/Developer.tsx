@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { queryClient, showCachedUpdates } from '../api/queries';
 import { commands } from '../bindings';
 import { Button } from '../components/Button';
+import { Switch } from '../components/Switch';
 
 type Options = { sample: boolean; failures: boolean };
 
@@ -161,31 +162,21 @@ export function Developer({ busy, resetSettings }: Props) {
             {TEXT.sample}
             <span class="block text-xs text-muted">{TEXT.sampleDescription}</span>
           </span>
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label={TEXT.sample}
+          <Switch
+            label={TEXT.sample}
             checked={options.sample || forced}
             disabled={disabled || forced}
-            onChange={(event) => {
-              const sample = event.currentTarget.checked;
-              void task(() => change({ ...options, sample }));
-            }}
+            change={() => void task(() => change({ ...options, sample: !options.sample }))}
           />
         </label>
         {forced && <p class="text-xs text-caution">{TEXT.sampleLocked}</p>}
         <label class="flex items-center justify-between gap-4">
           {TEXT.failures}
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label={TEXT.failures}
+          <Switch
+            label={TEXT.failures}
             checked={options.failures}
             disabled={disabled}
-            onChange={(event) => {
-              const failures = event.currentTarget.checked;
-              void task(() => change({ ...options, failures }));
-            }}
+            change={() => void task(() => change({ ...options, failures: !options.failures }))}
           />
         </label>
       </div>

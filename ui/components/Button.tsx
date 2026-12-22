@@ -17,9 +17,9 @@ type Props = {
 };
 
 const LOOKS = {
-  accent: 'bg-accent text-on-accent hover:bg-accent-hover border border-transparent',
-  standard: 'bg-control text-text border border-control-line hover:bg-control-hover',
-  link: 'text-accent border border-transparent hover:bg-subtle-hover',
+  accent: 'bg-accent text-on-accent hover:bg-accent-hover enabled:active:opacity-80 border border-transparent',
+  standard: 'bg-control text-text border border-control-line hover:bg-control-hover enabled:active:text-muted',
+  link: 'text-accent border border-transparent hover:bg-subtle-hover enabled:active:opacity-80',
 };
 
 export function Button(props: Props) {

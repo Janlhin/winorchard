@@ -14,8 +14,10 @@ import {
   useTopgradeSteps,
 } from '../api/queries';
 import type { SystemResult, TopgradeStep } from '../bindings';
+import { BusyBar, BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
+import { Switch } from '../components/Switch';
 import { isReady, stepIcon } from './stepLook';
 
 const TEXT = {
@@ -175,7 +177,8 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
   return (
     <section class="flex min-h-0 grow flex-col">
       <div class="flex items-center gap-2 px-3 py-3">
-        <span class="grow text-sm text-muted" role="status">
+        <span class="flex grow items-center gap-2 text-sm text-muted" role="status">
+          {(steps.isFetching || availability.isFetching) && <BusyRing />}
           {steps.isFetching || availability.isFetching ? TEXT.checking : t('{0} selected', checked.length)}
         </span>
         <Button square label={TEXT.scan} disabled={blocked || availability.isFetching} onClick={state.refresh}>
@@ -193,7 +196,7 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
       </div>
       <ul class="min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={t('Topgrade tools')}>
         {rows.map((step) => (
-          <li key={step.id ?? step.name} class="flex items-center gap-2 px-2 py-0.5">
+          <li key={step.id ?? step.name} class="motion-rise flex items-center gap-2 px-2 py-0.5">
             <button
               type="button"
               aria-pressed={selected?.name === step.name}
@@ -210,20 +213,15 @@ export function SystemList({ state, busy }: { state: State; busy: boolean }) {
                 </span>
               </span>
             </button>
-            <button
-              type="button"
-              role="switch"
-              aria-label={t('Include {0}', step.name)}
-              aria-checked={!!step.id && checked.includes(step.id)}
+            <Switch
+              label={t('Include {0}', step.name)}
+              checked={!!step.id && checked.includes(step.id)}
               disabled={!step.id || !isReady(step.status) || run.isPending}
-              title={isReady(step.status) ? undefined : TEXT.notReady}
-              class="flex h-5 w-10 shrink-0 items-center rounded-full border border-control-line bg-control px-1 aria-checked:justify-end aria-checked:bg-accent aria-checked:text-on-accent disabled:opacity-40"
-              onClick={() => {
+              tooltip={isReady(step.status) ? undefined : TEXT.notReady}
+              change={() => {
                 if (step.id) state.toggle(step.id);
               }}
-            >
-              <span class="size-3 rounded-full bg-current" />
-            </button>
+            />
           </li>
         ))}
       </ul>
@@ -235,9 +233,9 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
   const { selected, preview, run, steps, availability } = state;
   if (availability.data === false) return <Setup state={state} busy={busy} />;
   return (
-    <section class="p-8">
+    <section class="motion-rise p-8">
       {selected ? (
-        <header class="mb-5 flex items-center gap-4">
+        <header key={selected.name} class="motion-rise mb-5 flex items-center gap-4">
           <span class="flex size-16 items-center justify-center rounded-card bg-control text-accent">
             <Glyph name={stepIcon(selected.name)} size={30} />
           </span>
@@ -268,7 +266,7 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
       )}
       {selected && !isReady(selected.status) && <p class="text-muted">{TEXT.notReady}</p>}
       {state.confirm.length > 0 && (
-        <div class="mt-4 rounded-card border border-line bg-card p-4">
+        <div class="motion-rise mt-4 rounded-card border border-line bg-card p-4">
           <p class="mb-3">{TEXT.confirmation}</p>
           <div class="flex gap-2">
             <Button variant="accent" disabled={busy || preview.isFetching} onClick={state.start}>
@@ -287,7 +285,12 @@ export function SystemDetail({ state, busy }: { state: State; busy: boolean }) {
         </div>
       )}
       {(run.isPending || run.isError || run.data) && <h2 class="mt-5 font-semibold">{TEXT.log}</h2>}
-      {run.isPending && <p role="status">{state.stopping ? TEXT.stopping : TEXT.running}</p>}
+      {run.isPending && (
+        <>
+          <p role="status">{state.stopping ? TEXT.stopping : TEXT.running}</p>
+          <BusyBar />
+        </>
+      )}
       {run.isError && (
         <p role="alert" class="text-critical">
           {diagnosticText(run.error.message)}

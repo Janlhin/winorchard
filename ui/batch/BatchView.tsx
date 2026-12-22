@@ -6,6 +6,7 @@
 import { diagnosticText, t } from '../i18n/language';
 import type { Package } from '../api/client';
 import { AppIcon } from '../components/AppIcon';
+import { BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph, type GlyphName } from '../components/Glyph';
 import { InfoBar } from '../components/InfoBar';
@@ -92,7 +93,7 @@ export function BatchView({ selected, interrupted, elevate }: Props) {
   const restarts = items.filter((item) => item.state === 'restart').length;
 
   return (
-    <article class="flex min-h-0 grow flex-col p-8 pt-4">
+    <article class="motion-rise flex min-h-0 grow flex-col p-8 pt-4">
       <Header batch={batch} count={items.length} />
       {batch.phase === 'running' && <Progress items={items} />}
 
@@ -199,7 +200,7 @@ function Progress({ items }: { items: BatchItem[] }) {
       aria-valuenow={finished}
       aria-valuemax={items.length}
     >
-      <div class="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
+      <div class="h-full rounded-full bg-accent motion-progress" style={{ width: `${percent}%` }} />
     </div>
   );
 }
@@ -225,19 +226,9 @@ function Row({ item }: { item: BatchItem }) {
         {item.message && <p class="mt-1 text-xs text-critical select-text">{diagnosticText(item.message)}</p>}
       </div>
       <span class={`flex shrink-0 items-center gap-2 pt-[6px] text-sm ${look.color}`}>
-        {look.glyph ? <Glyph name={look.glyph} size={14} /> : <Spinner />}
+        {look.glyph ? <Glyph name={look.glyph} size={14} /> : <BusyRing />}
         {TEXT.state[item.state]}
       </span>
     </li>
-  );
-}
-
-/** A small ring like WinUI's ProgressRing. */
-function Spinner() {
-  return (
-    <span
-      aria-hidden="true"
-      class="size-[14px] animate-spin rounded-full border-2 border-accent border-t-transparent"
-    />
   );
 }

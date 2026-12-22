@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useTopgradeAvailable } from '../api/queries';
 import { commands } from '../bindings';
 import { Button } from '../components/Button';
+import { Switch } from '../components/Switch';
 import { Developer, turnOffDeveloperOptions } from './Developer';
 import { DEFAULT_PREFERENCES, type Preferences } from './preferences';
 import type { useAppUpdate } from './useAppUpdate';
@@ -104,7 +105,7 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
   }
 
   return (
-    <main class="flex min-h-0 grow flex-col px-3 pb-3">
+    <main class="motion-rise flex min-h-0 grow flex-col px-3 pb-3">
       <header class="mb-2 flex items-center gap-2">
         <Button square label={TEXT.back} onClick={onClose}>
           ←
@@ -289,23 +290,5 @@ function Card({ title, description, children }: { title: string; description: st
       </div>
       {children && <div class="shrink-0">{children}</div>}
     </section>
-  );
-}
-
-type SwitchProps = { label: string; checked: boolean; change: () => void; disabled?: boolean };
-
-function Switch({ label, checked, change, disabled }: SwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={change}
-      class={`flex h-5 w-10 items-center rounded-full border px-1 disabled:opacity-40 ${checked ? 'justify-end border-accent bg-accent text-on-accent' : 'border-control-line bg-control'}`}
-    >
-      <span class="size-3 rounded-full bg-current" />
-    </button>
   );
 }

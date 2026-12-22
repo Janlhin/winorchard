@@ -1,0 +1,85 @@
+/*
+ * The window's animations, modeled on what WinUI's controls do by themselves: colors fade on hover and press, the
+ * selection marker grows in, switches slide, and new content rises into place. Only `transform` and `opacity` move
+ * things, and nothing runs while the app is idle. Rows that close a gap in a list are in motion/useListMotion.ts.
+ */
+:root {
+  /* WinUI's ControlFasterAnimationDuration, ControlFastAnimationDuration and ControlNormalAnimationDuration */
+  --motion-fast: 83ms;
+  --motion-normal: 167ms;
+  /* useListMotion.ts uses the same length (GLIDE_MS) */
+  --motion-slow: 250ms;
+  /* WinUI's ControlFastOutSlowInKeySpline */
+  --motion-ease: cubic-bezier(0, 0, 0, 1);
+}
+
+/* Windows' "Animation effects" setting is off: everything jumps straight to its end. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+button,
+input,
+select {
+  transition-property: background-color, border-color, color, opacity;
+  transition-duration: var(--motion-fast);
+}
+
+/* New content: a page, a list row, a notice. */
+.motion-rise {
+  animation: motion-rise var(--motion-slow) var(--motion-ease);
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The accent bar under the selected tab, and the one beside the selected row. */
+.motion-grow-x {
+  animation: motion-grow-x var(--motion-normal) var(--motion-ease);
+}
+@keyframes motion-grow-x {
+  from {
+    transform: scaleX(0.2);
+  }
+}
+.motion-grow-y {
+  animation: motion-grow-y var(--motion-normal) var(--motion-ease);
+}
+@keyframes motion-grow-y {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+/* A switch's knob. The distance is the track's inner width (30px) minus the knob (12px): see components/Switch.tsx. */
+.motion-knob {
+  transition: transform var(--motion-normal) var(--motion-ease);
+}
+[aria-checked='true'] > .motion-knob {
+  transform: translateX(18px);
+}
+
+/* The batch's progress bar, moving to its next step. */
+.motion-progress {
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+
+/* Work of unknown length. It says "still busy", so it keeps moving when animations are off, as WinUI's does. */
+.motion-busy {
+  animation: motion-busy 1.6s ease-in-out infinite;
+}
+@keyframes motion-busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}

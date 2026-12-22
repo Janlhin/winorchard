@@ -61,13 +61,15 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `bindings.ts`        | Generated from the Rust commands. Never edit by hand.                                              |
 | `api/client.ts`      | Turns command results into values or thrown errors.                                                |
 | `api/queries.ts`     | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.           |
-| `components/`        | Shared building blocks: `Button`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `InfoBar`.              |
+| `components/`        | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `InfoBar`.     |
+| `motion/`            | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).        |
 | `settings/`          | Appearance, update preferences and the signed release updater.                                     |
 | `system/`            | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.      |
 | `discover/`          | The Discover tab: search, install, and Installed / Update for apps already on the PC.              |
 | `i18n/`              | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                     |
 | `updates/`           | The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`. |
 | `styles/app.css`     | Design tokens (`@theme`) and base styles.                                                          |
+| `styles/motion.css`  | Animation lengths and the `motion-…` classes; off when Windows' animation effects are off.         |
 
 ## Adding things
 
@@ -75,4 +77,5 @@ generates into `ui/bindings.ts` each time a development build starts.
   `commands/mod.rs`; its work in its own module. Run the app once to regenerate `ui/bindings.ts`, then add it to
   `api/client.ts` and a hook in `api/queries.ts`.
 - **A tab:** a folder in `ui/` with its list and detail components, and a place in `App.tsx`.
+- **An animation:** a `motion-…` class in `styles/motion.css`, timed with its `--motion-…` lengths.
 - **A color or size:** a token in `styles/app.css`, used through its Tailwind class.

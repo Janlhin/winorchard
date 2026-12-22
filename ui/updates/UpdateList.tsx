@@ -7,8 +7,10 @@ import { diagnosticText, t } from '../i18n/language';
 import type { Package } from '../api/client';
 import { useUpdates } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
+import { BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
+import { useListMotion } from '../motion/useListMotion';
 import type { Modifiers } from './selection';
 import { versionText } from './versions';
 
@@ -45,11 +47,15 @@ type Props = {
 
 export function UpdateList({ packages, icons, selectedIds, onClick, onUpdateAll, busy }: Props) {
   const updates = useUpdates();
+  const list = useListMotion(packages.map((pkg) => pkg.id));
 
   return (
     <section class="flex min-h-0 grow flex-col">
       <div class="flex items-center gap-2 py-3 pr-3 pl-4">
-        <span class="grow">{updates.isFetching ? TEXT.checking : TEXT.count(packages.length)}</span>
+        <span class="flex grow items-center gap-2">
+          {updates.isFetching && <BusyRing />}
+          {updates.isFetching ? TEXT.checking : TEXT.count(packages.length)}
+        </span>
         <Button square label={TEXT.refresh} disabled={updates.isFetching} onClick={() => updates.refetch()}>
           <Glyph name="refresh" size={14} />
         </Button>
@@ -63,7 +69,7 @@ export function UpdateList({ packages, icons, selectedIds, onClick, onUpdateAll,
       )}
       {updates.isSuccess && packages.length === 0 && <p class="px-4 text-muted">{TEXT.none}</p>}
 
-      <ul class="min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={TEXT.listLabel}>
+      <ul ref={list} class="relative min-h-0 grow overflow-y-auto px-1 pb-2" aria-label={TEXT.listLabel}>
         {packages.map((pkg) => (
           <UpdateRow
             key={pkg.id}
@@ -83,14 +89,16 @@ type RowProps = { pkg: Package; icon?: string; selected: boolean; onClick: (p: P
 function UpdateRow({ pkg, icon, selected, onClick }: RowProps) {
   const background = selected ? 'bg-subtle-selected hover:bg-subtle-hover' : 'hover:bg-subtle-hover';
   return (
-    <li class="py-[2px]">
+    <li class="motion-rise py-[2px]">
       <button
         type="button"
         aria-pressed={selected}
         onClick={(event) => onClick(pkg, { ctrl: event.ctrlKey, shift: event.shiftKey })}
         class={`relative flex w-full items-center gap-3 rounded-control px-3 py-[9px] text-left ${background}`}
       >
-        {selected && <span class="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" />}
+        {selected && (
+          <span class="motion-grow-y absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" />
+        )}
         <AppIcon name={pkg.name} id={pkg.id} icon={icon} />
         <span class="min-w-0">
           <span class="block truncate">{pkg.name}</span>
