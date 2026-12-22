@@ -93,7 +93,7 @@ export function BatchView({ selected, interrupted, elevate }: Props) {
   const restarts = items.filter((item) => item.state === 'restart').length;
 
   return (
-    <article class="motion-rise flex min-h-0 grow flex-col p-8 pt-4">
+    <article class="motion-rise-inside flex min-h-0 grow flex-col p-8 pt-4">
       <Header batch={batch} count={items.length} />
       {batch.phase === 'running' && <Progress items={items} />}
 

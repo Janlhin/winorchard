@@ -29,8 +29,13 @@ select {
   transition-duration: var(--motion-fast);
 }
 
-/* New content: a page, a list row, a notice. */
-.motion-rise {
+/*
+ * New content. `motion-rise` is for something inside a page: a list row, a notice. A page uses `motion-rise-inside`,
+ * which moves its contents instead: a page that starts 8px low is too tall for a moment, so a scroll bar flashes and
+ * shifts everything sideways. The page needs at least 8px of padding at the bottom to give the contents that room.
+ */
+.motion-rise,
+.motion-rise-inside > * {
   animation: motion-rise var(--motion-slow) var(--motion-ease);
 }
 @keyframes motion-rise {

@@ -89,7 +89,7 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
   const publisher = details.data?.publisher;
 
   return (
-    <article class="motion-rise flex flex-col p-8 pt-4">
+    <article class="motion-rise-inside flex flex-col p-8 pt-4">
       <header class="flex items-center gap-4">
         <AppIcon name={pkg.name} id={pkg.id} size={64} icon={icon} />
         <div class="min-w-0">
