@@ -37,6 +37,7 @@ without typing a single command.
 - Pick an app to see the installed and new version, the publisher, the website and release notes.
 - **Update all** (or Ctrl/Shift-click a few) updates them one after another with **a single Windows administrator
   prompt**. Runtimes and PowerShell go last, since their installers close other programs.
+- Close the window whenever you like: updates carry on, with their progress in the notification area icon.
 - If WinOrchard closes mid-batch, it offers to carry on where it stopped.
 - When something fails, the reason is explained in plain words, not as an error code.
 - Skip a version, or hide an app that updates itself.
@@ -57,6 +58,7 @@ without typing a single command.
 - Mica backdrop, Windows' own fonts, icons and control shapes, in light and dark.
 - Fast and light: the last list appears instantly at startup while winget checks again behind it, and the app uses no
   CPU while idle.
+- Stays in the notification area when you close it, and frees its window's memory while idle. Quit from its icon.
 - Behaves like an app, not a web page: no browser menus, reload or zoom.
 - English and Simplified Chinese.
 

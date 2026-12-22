@@ -17,7 +17,9 @@ import { DiscoverDetail, DiscoverList, useDiscover } from './discover/Discover';
 import { useAppUpdate } from './settings/useAppUpdate';
 import { Settings } from './settings/Settings';
 import { packageKey, readPreferences, savePreferences, visibleUpdate } from './settings/preferences';
+import { QuitPrompt } from './shell/QuitPrompt';
 import { TabStrip, type Tab } from './shell/TabStrip';
+import { useBackground } from './shell/useBackground';
 import { SystemDetail, SystemList, useSystem } from './system/System';
 import { TitleBar } from './shell/TitleBar';
 import { clickSelection, EMPTY_SELECTION, keepListed, type Modifiers, type Selection } from './updates/selection';
@@ -70,7 +72,7 @@ export function App() {
     savePreferences(preferences);
   }, [preferences]);
   const icons = useInstalledIcons(packages).data;
-  const { batch, start, reset } = useBatch();
+  const { batch, start, stop, reset } = useBatch();
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const interrupted = useInterruptedBatch(packages, setSelection);
 
@@ -116,6 +118,10 @@ export function App() {
   };
 
   const selected = packages.filter((p) => selection.ids.includes(p.id));
+  const quitPrompt = useBackground(batch, mutations > 0, preferences.language, () => {
+    if (isBusy(batch)) stop();
+    if (system.run.isPending) system.cancelAfterStep();
+  });
   const showBatch = batch.phase !== 'idle' || selected.length > 1;
 
   return (
@@ -128,6 +134,7 @@ export function App() {
       <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
         {t('Sample data is on. Updates and installs are simulated.')}
       </p>
+      {quitPrompt && <QuitPrompt {...quitPrompt} />}
       {settingsOpen && (
         <Settings
           appUpdate={appUpdate}

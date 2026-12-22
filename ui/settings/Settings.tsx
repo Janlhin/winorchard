@@ -57,6 +57,9 @@ const TEXT = {
   get folder() {
     return t('Open data folder');
   },
+  get quit() {
+    return t('Quit WinOrchard');
+  },
   get unskip() {
     return t('Unskip');
   },
@@ -153,6 +156,12 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
             description={t('When off, WinOrchard shows its saved list until you press refresh.')}
           >
             <Switch label={TEXT.launch} checked={preferences.checkOnLaunch} change={() => toggle('checkOnLaunch')} />
+          </Card>
+          <Card
+            title={t('Keeps running when closed')}
+            description={t('WinOrchard stays in the notification area. Click its icon to open it again.')}
+          >
+            <Button onClick={() => void commands.quitApp()}>{TEXT.quit}</Button>
           </Card>
           <Heading>{t('Updates')}</Heading>
           <Card

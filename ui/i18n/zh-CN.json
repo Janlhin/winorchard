@@ -184,5 +184,17 @@
   "Done. Restart Windows to finish.": "已完成。重启 Windows 以完成操作。",
   "Microsoft Store": "Microsoft Store",
   "This app updates itself? Stop listing it": "此应用会自行更新？不再列出它",
-  "Hides this app from Updates; it updates through its own updater. You can undo this in Settings.": "在“更新”中隐藏此应用；它会通过自己的更新程序更新。你可以在“设置”中撤消此操作。"
+  "Hides this app from Updates; it updates through its own updater. You can undo this in Settings.": "在“更新”中隐藏此应用；它会通过自己的更新程序更新。你可以在“设置”中撤消此操作。",
+  "Working…": "正在处理…",
+  "Something needs your attention": "有事项需要你查看",
+  "Open WinOrchard": "打开 WinOrchard",
+  "Quit": "退出",
+  "Quit WinOrchard": "退出 WinOrchard",
+  "Keeps running when closed": "关闭窗口后继续运行",
+  "WinOrchard stays in the notification area. Click its icon to open it again.": "WinOrchard 会留在通知区域。单击其图标可再次打开。",
+  "An update is still running": "更新仍在进行",
+  "WinOrchard can quit once the current step is done, so no installer is cut off halfway.": "WinOrchard 可以在当前步骤完成后退出，这样不会中途打断任何安装程序。",
+  "Quitting after the current step…": "将在当前步骤完成后退出…",
+  "Keep running": "继续运行",
+  "Stop and quit": "停止并退出"
 }

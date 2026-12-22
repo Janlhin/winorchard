@@ -7,3 +7,4 @@ was given up. To change one, add a new decision that replaces it; don't rewrite 
 | ---------------------------------------------------- | ------------------------------------------------------------ |
 | [0001](0001-tauri-preact-typescript.md)              | Tauri 2 with Preact, TypeScript and Tailwind                 |
 | [0002](0002-winget-through-its-powershell-module.md) | winget through its PowerShell module, not its console output |
+| [0003](0003-stay-in-the-notification-area.md)        | Closing keeps WinOrchard in the notification area            |

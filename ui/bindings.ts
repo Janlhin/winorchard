@@ -180,6 +180,26 @@ async stopBatch() : Promise<void> {
  */
 async interruptedBatch() : Promise<PendingApp[]> {
     return await TAURI_INVOKE("interrupted_batch");
+},
+/**
+ * Off the main thread, because it can wait for a window that is just being built there.
+ */
+async reportActivity(activity: Activity) : Promise<void> {
+    await TAURI_INVOKE("report_activity", { activity });
+},
+async setTrayLabels(open: string, quit: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_tray_labels", { open, quit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Quits, or sends `QuitRequested` back when something is still being updated.
+ */
+async quitApp() : Promise<void> {
+    await TAURI_INVOKE("quit_app");
 }
 }
 
@@ -187,9 +207,11 @@ async interruptedBatch() : Promise<PendingApp[]> {
 
 
 export const events = __makeEvents__<{
-batchEvent: BatchEvent
+batchEvent: BatchEvent,
+quitRequested: QuitRequested
 }>({
-batchEvent: "batch-event"
+batchEvent: "batch-event",
+quitRequested: "quit-requested"
 })
 
 /** user-defined constants **/
@@ -198,6 +220,22 @@ batchEvent: "batch-event"
 
 /** user-defined types **/
 
+/**
+ * What the window is doing, as it last reported.
+ */
+export type Activity = { 
+/**
+ * Something is being updated or installed: closing hides the window, and Quit asks first.
+ */
+working: boolean; 
+/**
+ * The work that just ended left something to read, such as why an app failed.
+ */
+needsAttention: boolean; 
+/**
+ * Progress for the icon's tooltip, such as "Updating 3 of 8…"; empty when idle.
+ */
+status: string }
 /**
  * What the window hears while a batch runs, in this order: started, (admin answer), item started/finished for
  * each app, finished.
@@ -245,6 +283,10 @@ available: string | null;
  */
 source: string }
 export type PendingApp = { id: string; name: string }
+/**
+ * Sent to the window when the user chose Quit during an update, so it can ask what to do.
+ */
+export type QuitRequested = null
 export type SystemResult = { success: boolean; output: string }
 export type TopgradeStep = { name: string; 
 /**

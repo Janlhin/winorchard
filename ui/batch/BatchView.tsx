@@ -162,7 +162,7 @@ function Header({ batch, count }: { batch: Batch; count: number }) {
 }
 
 /** The title, subtitle and (when finished) the glyph for each moment of a batch. */
-function describe(batch: Batch, count: number): { title: string; subtitle: string; glyph?: GlyphName } {
+export function describe(batch: Batch, count: number): { title: string; subtitle: string; glyph?: GlyphName } {
   const items = batch.items;
   switch (batch.phase) {
     case 'idle':

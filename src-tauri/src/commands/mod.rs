@@ -2,6 +2,7 @@
 //! so the window calls `commands.listUpdates()` with real types. Grouped by what they do; register new ones below.
 
 pub mod app; // WinOrchard itself: its data folder
+pub mod background; // running in the notification area, and Quit
 pub mod batch; // several apps with one administrator prompt; resuming a cut-off batch
 pub mod developer; // Settings > Developer (shown by "Developer mode")
 pub mod icons; // app icons for the lists
@@ -31,6 +32,12 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             batch::start_batch,
             batch::stop_batch,
             batch::interrupted_batch,
+            background::report_activity,
+            background::set_tray_labels,
+            background::quit_app,
         ])
-        .events(tauri_specta::collect_events![crate::batch::BatchEvent])
+        .events(tauri_specta::collect_events![
+            crate::batch::BatchEvent,
+            crate::background::QuitRequested
+        ])
 }
