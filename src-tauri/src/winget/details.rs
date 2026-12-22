@@ -56,11 +56,15 @@ pub fn show(id: &str, source: &str) -> Option<Details> {
     Some(parse(&String::from_utf8_lossy(&output.stdout)))
 }
 
-/// Reads the top-level `Key: value` lines; the description may continue on indented lines below it.
+/// Reads the top-level `Key: value` lines; the description may continue on indented lines below it,
+/// with blank lines between its paragraphs.
 fn parse(output: &str) -> Details {
     let mut values: Vec<(String, String)> = Vec::new();
     let mut in_description = false;
     for line in output.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
         let indented = line.starts_with(char::is_whitespace);
         if indented && in_description {
             let description = &mut values.last_mut().expect("description was pushed").1;
@@ -126,6 +130,17 @@ mod tests {
             details.description.as_deref(),
             Some("Free and open source software for video recording and live streaming.")
         );
+    }
+
+    #[test]
+    fn a_blank_line_does_not_end_the_description() {
+        let details =
+            parse("Description:\r\n  First paragraph.\r\n\r\n  Second paragraph.\r\nHomepage: https://example.com\r\n");
+        assert_eq!(
+            details.description.as_deref(),
+            Some("First paragraph. Second paragraph.")
+        );
+        assert_eq!(details.website.as_deref(), Some("https://example.com"));
     }
 
     #[test]
