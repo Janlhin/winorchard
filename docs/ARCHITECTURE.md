@@ -39,7 +39,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `batch/pending.rs`       | The apps a cut-off batch didn't get to, so the window can offer to carry on.                        |
 | `elevated.rs`            | One administrator prompt per batch: a helper that only updates the ids it was started with.         |
 | `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                          |
-| `icons.rs`               | App icons for the lists, from the programs Windows' uninstall entries name.                         |
+| `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu; kept while the app runs.   |
 | `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely. |
 | `topgrade/mod.rs`        | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.         |
 | `topgrade/steps.rs`      | Reads Topgrade's help and dry-run summary into steps and their state.                               |
