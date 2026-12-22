@@ -11,7 +11,7 @@ import type { useAppUpdate } from './useAppUpdate';
 const TEXT = {
   name: 'WinOrchard',
   get about() {
-    return t('Free and open source. Update, install and manage your Windows apps in one place.');
+    return t('Free and open source. All your Windows apps, kept up to date.');
   },
   get check() {
     return t('Check for updates');
