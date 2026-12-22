@@ -16,7 +16,15 @@ import { commands } from './bindings';
 import { DiscoverDetail, DiscoverList, useDiscover } from './discover/Discover';
 import { useAppUpdate } from './settings/useAppUpdate';
 import { Settings } from './settings/Settings';
-import { packageKey, readPreferences, savePreferences, visibleUpdate } from './settings/preferences';
+import { ReleaseNotes } from './releaseNotes/ReleaseNotes';
+import { useReleaseNotes } from './releaseNotes/useReleaseNotes';
+import {
+  hasSavedPreferences,
+  packageKey,
+  readPreferences,
+  savePreferences,
+  visibleUpdate,
+} from './settings/preferences';
 import { QuitPrompt } from './shell/QuitPrompt';
 import { TabStrip, type Tab } from './shell/TabStrip';
 import { useBackground } from './shell/useBackground';
@@ -32,8 +40,11 @@ const LIST_WIDTH = 360;
 export function App() {
   const discover = useDiscover();
   const mutations = useIsMutating();
-  const appUpdate = useAppUpdate();
+  const { batch, start, stop, reset } = useBatch();
+  const busy = isBusy(batch) || mutations > 0;
+  const appUpdate = useAppUpdate(busy);
   const startupUpdater = useState(() => readPreferences().checkAppUpdates)[0];
+  const notes = useReleaseNotes(useState(hasSavedPreferences)[0]);
   const [tab, setTab] = useState<Tab>('updates');
   const updates = useUpdates();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -46,7 +57,7 @@ export function App() {
   );
 
   useEffect(() => {
-    if (startupUpdater && appUpdate.enabled) void appUpdate.download();
+    if (startupUpdater && appUpdate.enabled) void appUpdate.find();
   }, []);
 
   useEffect(() => {
@@ -72,7 +83,6 @@ export function App() {
     savePreferences(preferences);
   }, [preferences]);
   const icons = useInstalledIcons(packages).data;
-  const { batch, start, stop, reset } = useBatch();
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const interrupted = useInterruptedBatch(packages, setSelection);
 
@@ -118,75 +128,85 @@ export function App() {
   };
 
   const selected = packages.filter((p) => selection.ids.includes(p.id));
-  const quitPrompt = useBackground(batch, mutations > 0, preferences.language, () => {
+  const quitPrompt = useBackground(batch, mutations > 0, appUpdate.active, preferences.language, () => {
+    appUpdate.cancel();
     if (isBusy(batch)) stop();
     if (system.run.isPending) system.cancelAfterStep();
   });
+  // A question about quitting comes first; the notes return after it.
+  const notesOpen = notes.open && !quitPrompt;
   const showBatch = batch.phase !== 'idle' || selected.length > 1;
 
   return (
     <div class="flex h-full flex-col">
       <TitleBar
-        restart={appUpdate.ready ? appUpdate.install : undefined}
-        restartDisabled={isBusy(batch) || mutations > 0 || appUpdate.status === 'installing'}
+        appUpdate={appUpdate}
+        settingsDisabled={notesOpen}
         onSettings={() => setSettingsOpen((open) => !open)}
       />
-      <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
-        {t('Sample data is on. Updates and installs are simulated.')}
-      </p>
-      {quitPrompt && <QuitPrompt {...quitPrompt} />}
-      {settingsOpen && (
-        <Settings
-          appUpdate={appUpdate}
-          busy={isBusy(batch) || mutations > 0}
-          preferences={preferences}
-          onChange={setPreferences}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-      <div class={settingsOpen ? 'hidden' : 'grid min-h-0 grow'} style={{ gridTemplateColumns: `${LIST_WIDTH}px 1fr` }}>
-        <aside class="flex min-h-0 flex-col">
-          <TabStrip current={tab} onChange={setTab} showSystem={preferences.showSystemTab} />
-          {tab === 'system' && <SystemList state={system} busy={isBusy(batch) || mutations > 0} />}
-          {tab === 'discover' && <DiscoverList state={discover} />}
-          {tab === 'updates' ? (
-            <UpdateList
-              packages={packages}
-              icons={icons}
-              selectedIds={selection.ids}
-              onClick={select}
-              onUpdateAll={updateAll}
-              busy={isBusy(batch) || mutations > 0}
-            />
-          ) : null}
-        </aside>
-        <main class="flex min-h-0 flex-col overflow-y-auto rounded-tl-card border-t border-l border-line bg-layer">
-          {tab === 'system' && <SystemDetail state={system} busy={isBusy(batch) || mutations > 0} />}
-          {tab === 'discover' && <DiscoverDetail state={discover} busy={isBusy(batch) || mutations > 0} />}
-          {tab === 'updates' &&
-            (showBatch ? (
-              <BatchView selected={selected} interrupted={interrupted} elevate={preferences.elevateBatches} />
-            ) : (
-              <UpdateDetail
-                pkg={selected[0] ?? null}
-                icon={icons?.[selected[0]?.id.toLowerCase()]}
-                busy={mutations > 0}
-                onSkip={(pkg) => {
-                  if (pkg.available)
+      {notesOpen && <ReleaseNotes notes={notes} />}
+      <div class="flex min-h-0 grow flex-col" inert={notesOpen}>
+        <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
+          {t('Sample data is on. Updates and installs are simulated.')}
+        </p>
+        {quitPrompt && <QuitPrompt {...quitPrompt} />}
+        {settingsOpen && (
+          <Settings
+            appUpdate={appUpdate}
+            onShowNotes={notes.show}
+            busy={busy}
+            preferences={preferences}
+            onChange={setPreferences}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+        <div
+          class={settingsOpen ? 'hidden' : 'grid min-h-0 grow'}
+          style={{ gridTemplateColumns: `${LIST_WIDTH}px 1fr` }}
+        >
+          <aside class="flex min-h-0 flex-col">
+            <TabStrip current={tab} onChange={setTab} showSystem={preferences.showSystemTab} />
+            {tab === 'system' && <SystemList state={system} busy={busy} />}
+            {tab === 'discover' && <DiscoverList state={discover} />}
+            {tab === 'updates' ? (
+              <UpdateList
+                packages={packages}
+                icons={icons}
+                selectedIds={selection.ids}
+                onClick={select}
+                onUpdateAll={updateAll}
+                busy={busy}
+              />
+            ) : null}
+          </aside>
+          <main class="flex min-h-0 flex-col overflow-y-auto rounded-tl-card border-t border-l border-line bg-layer">
+            {tab === 'system' && <SystemDetail state={system} busy={busy} />}
+            {tab === 'discover' && <DiscoverDetail state={discover} busy={busy} />}
+            {tab === 'updates' &&
+              (showBatch ? (
+                <BatchView selected={selected} interrupted={interrupted} elevate={preferences.elevateBatches} />
+              ) : (
+                <UpdateDetail
+                  pkg={selected[0] ?? null}
+                  icon={icons?.[selected[0]?.id.toLowerCase()]}
+                  busy={mutations > 0}
+                  onSkip={(pkg) => {
+                    if (pkg.available)
+                      setPreferences((current) => ({
+                        ...current,
+                        skipped: { ...current.skipped, [packageKey(pkg)]: pkg.available! },
+                      }));
+                  }}
+                  onSelfUpdating={(pkg) =>
                     setPreferences((current) => ({
                       ...current,
-                      skipped: { ...current.skipped, [packageKey(pkg)]: pkg.available! },
-                    }));
-                }}
-                onSelfUpdating={(pkg) =>
-                  setPreferences((current) => ({
-                    ...current,
-                    selfUpdating: [...current.selfUpdating, packageKey(pkg)],
-                  }))
-                }
-              />
-            ))}
-        </main>
+                      selfUpdating: [...current.selfUpdating, packageKey(pkg)],
+                    }))
+                  }
+                />
+              ))}
+          </main>
+        </div>
       </div>
     </div>
   );

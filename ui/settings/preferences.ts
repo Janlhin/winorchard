@@ -40,6 +40,11 @@ export function visibleUpdate(pkg: Package, preferences: Preferences): boolean {
   return !preferences.selfUpdating.includes(key) && preferences.skipped[key] !== pkg.available;
 }
 
+/** False on the very first start. */
+export function hasSavedPreferences(): boolean {
+  return localStorage.getItem(STORAGE_KEY) !== null;
+}
+
 export function readPreferences(): Preferences {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');

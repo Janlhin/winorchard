@@ -48,8 +48,11 @@ const TEXT = {
   get check() {
     return t('Check for updates');
   },
-  get restart() {
-    return t('Update available');
+  get updateNow() {
+    return t('Update now');
+  },
+  get whatsNew() {
+    return t("What's new");
   },
   get developer() {
     return t('Developer mode');
@@ -73,10 +76,11 @@ type Props = {
   onChange: (value: Preferences) => void;
   onClose: () => void;
   appUpdate: ReturnType<typeof useAppUpdate>;
+  onShowNotes: () => void;
   busy: boolean;
 };
 
-export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Props) {
+export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdate, busy }: Props) {
   const topgrade = useTopgradeAvailable(true);
   const [version, setVersion] = useState('');
   const [folderError, setFolderError] = useState('');
@@ -222,15 +226,13 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
           <Heading>{t('About')}</Heading>
           <Card title={t('WinOrchard updates')} description={updateDescription(appUpdate)}>
             <Button
-              disabled={
-                !appUpdate.enabled || busy || ['checking', 'downloading', 'installing'].includes(appUpdate.status)
-              }
-              onClick={appUpdate.ready ? appUpdate.install : appUpdate.download}
+              disabled={!appUpdate.enabled || appUpdate.active || appUpdate.status === 'checking'}
+              onClick={appUpdate.version ? appUpdate.start : appUpdate.find}
             >
-              {appUpdate.ready ? TEXT.restart : TEXT.check}
+              {appUpdate.version ? TEXT.updateNow : TEXT.check}
             </Button>
           </Card>
-          <Card title={TEXT.autoUpdate} description={t('Downloads quietly. You choose when to restart.')}>
+          <Card title={TEXT.autoUpdate} description={t('Shows a button in the title bar when there is one.')}>
             <Switch
               label={TEXT.autoUpdate}
               checked={preferences.checkAppUpdates}
@@ -241,7 +243,10 @@ export function Settings({ preferences, onChange, onClose, appUpdate, busy }: Pr
             title={'WinOrchard ' + version}
             description={t('Settings, saved lists, and logs are kept in the data folder.')}
           >
-            <Button onClick={openFolder}>{TEXT.folder}</Button>
+            <div class="flex gap-2">
+              <Button onClick={onShowNotes}>{TEXT.whatsNew}</Button>
+              <Button onClick={openFolder}>{TEXT.folder}</Button>
+            </div>
           </Card>
           <Card
             title={TEXT.developer}
@@ -279,9 +284,11 @@ function packageLabel(key: string): string {
 function updateDescription(update: Props['appUpdate']): string {
   if (!update.enabled) return t('App updates are available in installed release builds.');
   if (update.status === 'checking') return t('Checking for a newer WinOrchard…');
-  if (update.status === 'downloading') return t('Downloading the update…');
+  if (update.status === 'downloading') return t('Downloading… {0}%', update.progress);
+  if (update.status === 'downloaded') return t('Restarts when the updates finish');
+  if (update.status === 'installing') return t('Restarting…');
   if (update.status === 'error') return t('The update did not complete. Try again.');
-  if (update.ready) return t('The update is ready. Restart WinOrchard to install it.');
+  if (update.version) return t('Version {0} is out. WinOrchard installs it and opens again.', update.version);
   if (update.status === 'current') return t('You have the latest version.');
   return t('Releases come from GitHub.');
 }

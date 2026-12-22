@@ -1,0 +1,24 @@
+# Changelog
+
+Every release, newest first. An entry becomes the release's notes on GitHub, and the app shows them after the update:
+see [RELEASING.md](RELEASING.md#release-notes) for the format.
+
+## v1.0.0 — the first official release
+
+WinOrchard updates, installs and looks after your Windows apps in one window, on top of winget. Coming from the preview? Download this version once; from now on WinOrchard updates itself.
+
+### ✨ New
+
+- **WinOrchard updates itself.** One click in the title bar downloads the new version, installs it out of sight and opens it again.
+- **Release notes.** They open once after an update, and any time from Settings.
+- **Keeps running in the notification area.** Close the window and updates carry on, with their progress in the icon's tooltip. An idle window gives its memory back.
+- **Animations** like those of Windows 11's own apps. They follow Windows' "Animation effects" setting.
+
+### 🛠 Improved
+
+- **More app logos, and sharper ones.** Apps that showed a letter now get their logo from the Start menu.
+
+### 🐛 Fixed
+
+- **An app's progress stays** when you look at another app or tab while it updates.
+- **Nothing jumps sideways** when Settings opens.

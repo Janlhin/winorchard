@@ -18,11 +18,12 @@ export type QuitQuestion = { quitting: boolean; onKeepRunning: () => void; onSto
 export function useBackground(
   batch: Batch,
   acting: boolean,
+  updatingItself: boolean,
   language: Language,
   stopWork: () => void,
 ): QuitQuestion | null {
   const [quit, setQuit] = useState<Quit>('no');
-  const working = isBusy(batch) || acting;
+  const working = isBusy(batch) || acting || updatingItself;
   const needsAttention = useNeedsAttention(batch, acting);
   const status = statusText(batch, working, needsAttention);
 

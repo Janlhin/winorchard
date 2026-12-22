@@ -45,6 +45,16 @@ select {
   }
 }
 
+/* What dims the page behind a dialog. */
+.motion-fade {
+  animation: motion-fade var(--motion-normal) linear;
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The accent bar under the selected tab, and the one beside the selected row. */
 .motion-grow-x {
   animation: motion-grow-x var(--motion-normal) var(--motion-ease);
