@@ -6,7 +6,8 @@ installer, signs it for the in-app updater and puts everything in a **draft** re
 
 ## Every release
 
-1. Add an entry to [CHANGELOG.md](CHANGELOG.md) in the format below. `node tools/release-notes.mjs <version>` prints
+1. Add an entry to [CHANGELOG.md](CHANGELOG.md) in the format below, and its translation to
+   [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md). `node tools/release-notes.mjs <version>` prints
    the finished notes, or says what is wrong.
 2. Raise the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
    `src-tauri/tauri.conf.json` (the same number in all five).
@@ -42,6 +43,8 @@ Use only these sections, in this order, and leave out the empty ones:
 
 - Each item starts with a bold summary. The app also understands `code` and `[links](https://…)`, nothing else.
 - The tool adds the title, "Your settings … are kept" and which file to download, so leave those out.
+- Every entry is also translated, with the same sections and items, in CHANGELOG.zh-CN.md (`### ✨ 新增`, `🛠 改进`,
+  `🐛 修复`, `⚡ 性能`, `🧰 内部改动`). GitHub gets both languages in one release; the app shows the one it is set to.
 - The list of sections lives in `ui/releaseNotes/format.ts`. A test checks every entry of the changelog.
 
 ## How the app updates itself

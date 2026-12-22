@@ -144,7 +144,7 @@ export function App() {
         settingsDisabled={notesOpen}
         onSettings={() => setSettingsOpen((open) => !open)}
       />
-      {notesOpen && <ReleaseNotes notes={notes} />}
+      {notesOpen && <ReleaseNotes notes={notes} language={preferences.language} />}
       <div class="flex min-h-0 grow flex-col" inert={notesOpen}>
         <p class="hidden px-4 py-1 text-xs text-caution [[data-sample-mode=true]_&]:block">
           {t('Sample data is on. Updates and installs are simulated.')}

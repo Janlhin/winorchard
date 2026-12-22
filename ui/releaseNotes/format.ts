@@ -3,15 +3,17 @@
  * release: tools/release-notes.mjs refuses an entry of docs/CHANGELOG.md that breaks it. Pure logic.
  */
 
+import type { Language } from '../i18n/language';
+
 export type SectionKind = 'new' | 'improved' | 'fixed' | 'performance' | 'hood';
 
 /** Every section a release may have, in the order they must appear. A new one also needs a color in ReleaseNotes.tsx. */
-export const NOTE_SECTIONS: { kind: SectionKind; icon: string; name: string }[] = [
-  { kind: 'new', icon: '✨', name: 'New' },
-  { kind: 'improved', icon: '🛠', name: 'Improved' },
-  { kind: 'fixed', icon: '🐛', name: 'Fixed' },
-  { kind: 'performance', icon: '⚡', name: 'Performance' },
-  { kind: 'hood', icon: '🧰', name: 'Under the hood' },
+export const NOTE_SECTIONS: { kind: SectionKind; icon: string; name: string; chinese: string }[] = [
+  { kind: 'new', icon: '✨', name: 'New', chinese: '新增' },
+  { kind: 'improved', icon: '🛠', name: 'Improved', chinese: '改进' },
+  { kind: 'fixed', icon: '🐛', name: 'Fixed', chinese: '修复' },
+  { kind: 'performance', icon: '⚡', name: 'Performance', chinese: '性能' },
+  { kind: 'hood', icon: '🧰', name: 'Under the hood', chinese: '内部改动' },
 ];
 
 /** What follows this line on GitHub (which file to download) is of no use to someone who already has the app. */
@@ -32,7 +34,9 @@ const COLOR_MARK = /\uFE0F/g;
 /** "⚡ Performance — v1.1.0 vs v1.0.0" is Performance: what follows " — " is a free note. */
 function sectionOf(heading: string) {
   const [name, note = ''] = heading.replace(COLOR_MARK, '').split(' — ');
-  const section = NOTE_SECTIONS.find(({ icon, name: known }) => `${icon} ${known}` === name.trim());
+  const section = NOTE_SECTIONS.find(({ icon, name: english, chinese }) =>
+    [`${icon} ${english}`, `${icon} ${chinese}`].includes(name.trim()),
+  );
   return section && { ...section, note: note.trim() };
 }
 
@@ -43,8 +47,19 @@ function linesOf(text: string): string[] {
     .map((line) => line.trim());
 }
 
+/** Stands before a translation in a release's text; GitHub doesn't show it. */
+export function translationMark(language: Language): string {
+  return `<!-- notes:${language} -->`;
+}
+
+/** The part of a release's text in this language, or the English one it starts with when there is no translation. */
+function inLanguage(body: string, language: Language): string {
+  return body.split(translationMark(language))[1] ?? body;
+}
+
 /** Reads a release's text from GitHub. Sections it doesn't know are left out. */
-export function parseNotes(body: string): Notes {
+export function parseNotes(release: string, language: Language = 'en'): Notes {
+  const body = inLanguage(release, language);
   const notes: Notes = { title: '', intro: [], sections: [] };
   let section: NoteSection | null = null;
   let known = true;
@@ -88,6 +103,14 @@ export function noteProblems(entry: string): string[] {
   }
   if (last === -1) problems.push('it has no sections');
   return problems;
+}
+
+/** What a translated entry lacks: it must have the same sections as the English one, with as many items in each. */
+export function translationProblems(english: string, translated: string): string[] {
+  const shape = (entry: string) => parseNotes(entry).sections.map(({ name, items }) => `${name}: ${items.length}`);
+  const wanted = shape(english).join(', ');
+  const found = shape(translated).join(', ');
+  return wanted === found ? [] : [`the translation has other items (${found}) than the English entry (${wanted})`];
 }
 
 /** Splits a line at its **bold**, `code` and [links](https://…). Anything else stays as written. */

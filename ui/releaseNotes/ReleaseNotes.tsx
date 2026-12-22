@@ -6,7 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEffect, useRef } from 'preact/hooks';
 import { BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
-import { t } from '../i18n/language';
+import { t, type Language } from '../i18n/language';
 import { releaseUrl } from '../project';
 import { parseNotes, pieces, type NoteSection, type SectionKind } from './format';
 import type { useReleaseNotes } from './useReleaseNotes';
@@ -54,7 +54,9 @@ const IN_COLOR = '\uFE0F';
 
 const TITLE_ID = 'release-notes-title';
 
-export function ReleaseNotes({ notes }: { notes: ReturnType<typeof useReleaseNotes> }) {
+type Props = { notes: ReturnType<typeof useReleaseNotes>; language: Language };
+
+export function ReleaseNotes({ notes, language }: Props) {
   const dialog = useFocusWhileOpen();
   return (
     <div class="motion-fade fixed inset-x-0 top-8 bottom-0 z-10 flex items-center justify-center bg-scrim p-6 backdrop-blur-behind">
@@ -71,7 +73,7 @@ export function ReleaseNotes({ notes }: { notes: ReturnType<typeof useReleaseNot
           {TEXT.title(notes.version)}
         </h1>
         <div class="min-h-0 grow overflow-y-auto px-6 pb-5 select-text">
-          <Content notes={notes} />
+          <Content notes={notes} language={language} />
         </div>
         <footer class="flex justify-end gap-2 border-t border-line bg-layer px-6 py-4">
           {notes.body !== null && (
@@ -89,7 +91,7 @@ export function ReleaseNotes({ notes }: { notes: ReturnType<typeof useReleaseNot
   );
 }
 
-function Content({ notes }: { notes: ReturnType<typeof useReleaseNotes> }) {
+function Content({ notes, language }: Props) {
   if (notes.state === 'loading') {
     return (
       <p class="flex items-center gap-2 text-muted">
@@ -101,7 +103,7 @@ function Content({ notes }: { notes: ReturnType<typeof useReleaseNotes> }) {
   if (notes.state === 'failed') return <p role="alert">{TEXT.failed}</p>;
   if (notes.body === null) return <p class="text-muted">{TEXT.none}</p>;
 
-  const { intro, sections } = parseNotes(notes.body);
+  const { intro, sections } = parseNotes(notes.body, language);
   return (
     <div class="space-y-5">
       {intro.map((line) => (
