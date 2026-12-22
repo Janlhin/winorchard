@@ -25,7 +25,7 @@ export function AppIcon({ name, id, icon, size = 32 }: { name: string; id: strin
     <div
       aria-hidden="true"
       class="flex shrink-0 items-center justify-center rounded-control font-semibold text-white"
-      style={{ width: size, height: size, background: colorFor(id), fontSize: size * 0.45 }}
+      style={{ width: `${size}px`, height: `${size}px`, background: colorFor(id), fontSize: `${size * 0.45}px` }}
     >
       {letter}
     </div>
