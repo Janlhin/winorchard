@@ -1,11 +1,10 @@
 /**
  * Data the window shows, through TanStack Query: it caches results, tracks loading and errors, and refreshes what
- * an action made stale (after an update, the list of updates). One hook per kind of data; screens use only these.
+ * an action made stale. Updating and installing go through the queue (queue/useQueue.tsx). One hook per kind of data; screens use only these.
  */
-import { QueryClient, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { commands } from '../bindings';
 import { api, type Package } from './client';
-import { latestRun, updateRunFilter } from './updateRun';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,39 +45,11 @@ export function usePackageDetails(pkg: Package) {
   return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source) });
 }
 
-/**
- * Updates one app; when it worked, the list of updates is fetched again so the app drops off it. Progress and result
- * belong to the app, whichever screen started the update (see updateRun.ts).
- */
-export function useUpdatePackage(pkg: Package) {
-  const client = useQueryClient();
-  const filter = updateRunFilter(pkg);
-  const run = latestRun(useMutationState({ filters: filter }));
-  const { mutate } = useMutation({
-    mutationKey: filter.mutationKey,
-    mutationFn: () => api.updatePackage(pkg.id, pkg.source),
-    onSuccess: (outcome) => {
-      if (outcome.success) client.invalidateQueries({ queryKey: keys.updates });
-    },
-  });
-  return { ...run, start: () => mutate() };
-}
-
 export function useSearchPackages(query: string) {
   return useQuery({
     queryKey: ['catalog', query],
     queryFn: () => api.searchPackages(query),
     enabled: query.length > 0,
-  });
-}
-
-export function useInstallPackage() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (pkg: Package) => api.installPackage(pkg),
-    onSuccess: (outcome) => {
-      if (outcome.success) client.invalidateQueries({ queryKey: keys.installed });
-    },
   });
 }
 

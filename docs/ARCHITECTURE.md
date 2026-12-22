@@ -20,63 +20,63 @@ generates into `ui/bindings.ts` each time a development build starts.
 
 ## Rust: `src-tauri/src/`
 
-| File                     | What it does                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| `main.rs`                | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window.  |
-| `single_instance.rs`     | Lets the app open only once: a second start opens or shows the first one's window.                  |
-| `background.rs`          | Keeps the app in the notification area when its window closes: the icon, freeing the window, Quit.  |
-| `app_info.rs`            | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                              |
-| `debug.rs`               | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                   |
-| `powershell.rs`          | Runs a PowerShell script with no console window; user input goes in environment variables.          |
-| `commands/mod.rs`        | The list of commands the window may call.                                                           |
-| `commands/packages.rs`   | Updates, search, update and install, each on a worker thread.                                       |
-| `winget/mod.rs`          | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                       |
-| `winget/rank.rs`         | Orders search results so the app a person meant comes first.                                        |
-| `winget/errors.rs`       | winget's status names and error codes in plain words.                                               |
-| `winget/cache.rs`        | Saved lists: the last updates (shown at once at startup) and every installed app (for Discover).    |
-| `batch/mod.rs`           | Runs a batch on its own thread and reports each step to the window as a `BatchEvent`.               |
-| `batch/order.rs`         | Runtimes and PowerShell go last, because their installers close other programs.                     |
-| `batch/pending.rs`       | The apps a cut-off batch didn't get to, so the window can offer to carry on.                        |
-| `elevated.rs`            | One administrator prompt per batch: a helper that only updates the ids it was started with.         |
-| `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                          |
-| `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu; kept while the app runs.   |
-| `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely. |
-| `topgrade/mod.rs`        | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.         |
-| `topgrade/steps.rs`      | Reads Topgrade's help and dry-run summary into steps and their state.                               |
-| `commands/app.rs`        | Opens the data folder.                                                                              |
-| `commands/icons.rs`      | App icons for the lists, on a worker thread.                                                        |
-| `commands/developer.rs`  | Settings > Developer (shown by "Developer mode"): sample mode, the log, caches, the admin prompt.   |
-| `commands/system.rs`     | The System tab: is Topgrade there, its steps, run or preview one.                                   |
-| `commands/batch.rs`      | Start and stop a batch; find a cut-off one.                                                         |
-| `commands/background.rs` | What the window reports about its work, the icon menu's language, and Quit.                         |
-| `winget/details.rs`      | Publisher, links and description from `winget show`.                                                |
+| File                     | What it does                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `main.rs`                | Entry point: registers commands, writes `ui/bindings.ts` in development builds, starts the window.                    |
+| `single_instance.rs`     | Lets the app open only once: a second start opens or shows the first one's window.                                    |
+| `background.rs`          | Keeps the app in the notification area when its window closes: the icon, freeing the window, Quit.                    |
+| `app_info.rs`            | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                                                |
+| `debug.rs`               | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                                     |
+| `powershell.rs`          | Runs a PowerShell script with no console window; user input goes in environment variables.                            |
+| `commands/mod.rs`        | The list of commands the window may call.                                                                             |
+| `commands/packages.rs`   | Updates, search, update and install, each on a worker thread.                                                         |
+| `winget/mod.rs`          | The winget scripts and their parsing: `list_updates`, `search`, `run_action`.                                         |
+| `winget/rank.rs`         | Orders search results so the app a person meant comes first.                                                          |
+| `winget/errors.rs`       | winget's status names and error codes in plain words.                                                                 |
+| `winget/cache.rs`        | Saved lists: the last updates (shown at once at startup) and every installed app (for Discover).                      |
+| `queue/mod.rs`           | Every update and install, one app at a time on its own thread; sends the whole queue to the window after each change. |
+| `queue/admin.rs`         | When the queue asks Windows for administrator rights.                                                                 |
+| `queue/order.rs`         | Runtimes and PowerShell go last, because their installers close other programs.                                       |
+| `queue/pending.rs`       | The updates a cut-off queue didn't get to, so the window can offer to carry on.                                       |
+| `elevated.rs`            | One administrator prompt for several apps: a helper that only updates the ids it was started with.                    |
+| `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                                            |
+| `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu; kept while the app runs.                     |
+| `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely.                   |
+| `topgrade/mod.rs`        | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.                           |
+| `topgrade/steps.rs`      | Reads Topgrade's help and dry-run summary into steps and their state.                                                 |
+| `commands/app.rs`        | Opens the data folder.                                                                                                |
+| `commands/icons.rs`      | App icons for the lists, on a worker thread.                                                                          |
+| `commands/developer.rs`  | Settings > Developer (shown by "Developer mode"): sample mode, the log, caches, the admin prompt.                     |
+| `commands/system.rs`     | The System tab: is Topgrade there, its steps, run or preview one.                                                     |
+| `commands/queue.rs`      | Add to the queue, remove, stop, clear; find updates that were cut off.                                                |
+| `commands/background.rs` | What the window reports about its work, the icon menu's language, and Quit.                                           |
+| `winget/details.rs`      | Publisher, links and description from `winget show`.                                                                  |
 
 ## Window: `ui/`
 
-| File                     | What it does                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main.tsx`               | Starts the window inside TanStack Query's provider.                                                                                              |
-| `App.tsx`                | The layout: title bar, tabs and list on the left, selected app on the right.                                                                     |
-| `batch/`                 | `useBatch` (batch state from Rust's events) and `BatchView` (the right pane during a batch).                                                     |
-| `shell/noBrowser.ts`     | Switches off the web view's browser behavior: right-click menu, reload, print, find, zoom.                                                       |
-| `shell/`                 | The window's frame: `TitleBar` (own caption buttons, settings gear, `UpdateButton`), `TabStrip`, `QuitPrompt`.                                   |
-| `shell/useBackground.ts` | Tells Rust whether the window may be freed when it closes (`activity.ts` decides), and handles Quit.                                             |
-| `bindings.ts`            | Generated from the Rust commands. Never edit by hand.                                                                                            |
-| `api/client.ts`          | Turns command results into values or thrown errors.                                                                                              |
-| `api/queries.ts`         | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.                                                         |
-| `api/updateRun.ts`       | One app's update progress and result, kept while other apps or tabs are on screen.                                                               |
-| `components/`            | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `GitHubMark`, `InfoBar`.                                     |
-| `motion/`                | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).                                                      |
-| `settings/`              | Appearance, update preferences, and `useAppUpdate`: WinOrchard's own one-click updates. `ProjectCard` is the top of the page, `Card` its blocks. |
-| `releaseNotes/`          | "What's new": when it opens (`useReleaseNotes`), the format (`format.ts`, also used by `tools/release-notes.mjs`) and the dialog.                |
-| `project.ts`             | The GitHub address, for links and release notes.                                                                                                 |
-| `api/releaseNotes.ts`    | Fetches a version's notes from its GitHub release.                                                                                               |
-| `system/`                | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.                                                    |
-| `discover/`              | The Discover tab: search, install, and Installed / Update for apps already on the PC.                                                            |
-| `i18n/`                  | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                                                                   |
-| `updates/`               | The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`.                                               |
-| `styles/app.css`         | Design tokens (`@theme`) and base styles.                                                                                                        |
-| `styles/motion.css`      | Animation lengths and the `motion-…` classes; off when Windows' animation effects are off.                                                       |
+| File                     | What it does                                                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.tsx`               | Starts the window inside TanStack Query's provider.                                                                                                        |
+| `App.tsx`                | The layout: title bar, tabs and list on the left, selected app on the right.                                                                               |
+| `queue/`                 | `useQueue` (the queue as Rust sends it), `queueState` (what it means), `QueueCard` (bottom right corner), `QueueAction` (an app's main button and result). |
+| `shell/noBrowser.ts`     | Switches off the web view's browser behavior: right-click menu, reload, print, find, zoom.                                                                 |
+| `shell/`                 | The window's frame: `TitleBar` (own caption buttons, settings gear, `UpdateButton`), `TabStrip`, `QuitPrompt`.                                             |
+| `shell/useBackground.ts` | Tells Rust whether the window may be freed when it closes (`activity.ts` decides), and handles Quit.                                                       |
+| `bindings.ts`            | Generated from the Rust commands. Never edit by hand.                                                                                                      |
+| `api/client.ts`          | Turns command results into values or thrown errors.                                                                                                        |
+| `api/queries.ts`         | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.                                                                   |
+| `components/`            | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `GitHubMark`, `InfoBar`.                                               |
+| `motion/`                | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).                                                                |
+| `settings/`              | Appearance, update preferences, and `useAppUpdate`: WinOrchard's own one-click updates. `ProjectCard` is the top of the page, `Card` its blocks.           |
+| `releaseNotes/`          | "What's new": when it opens (`useReleaseNotes`), the format (`format.ts`, also used by `tools/release-notes.mjs`) and the dialog.                          |
+| `project.ts`             | The GitHub address, for links and release notes.                                                                                                           |
+| `api/releaseNotes.ts`    | Fetches a version's notes from its GitHub release.                                                                                                         |
+| `system/`                | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.                                                              |
+| `discover/`              | The Discover tab: search, install, and Installed / Update for apps already on the PC.                                                                      |
+| `i18n/`                  | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                                                                             |
+| `updates/`               | `SelectionView` (several apps selected), The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`.                |
+| `styles/app.css`         | Design tokens (`@theme`) and base styles.                                                                                                                  |
+| `styles/motion.css`      | Animation lengths and the `motion-…` classes; off when Windows' animation effects are off.                                                                 |
 
 ## Adding things
 

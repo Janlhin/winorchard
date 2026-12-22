@@ -1,20 +1,7 @@
 /** When a window closed during an update may be freed, and when it must stay because it has something to tell. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { actionNeedsAttention, batchNeedsAttention } from '../../ui/shell/activity.ts';
-
-test('a batch that ended well leaves nothing to read', () => {
-  assert.equal(batchNeedsAttention({ phase: 'finished', items: [{ state: 'done' }, { state: 'notStarted' }] }), false);
-});
-
-test('a failed app or one that needs a restart does', () => {
-  assert.equal(batchNeedsAttention({ phase: 'finished', items: [{ state: 'done' }, { state: 'failed' }] }), true);
-  assert.equal(batchNeedsAttention({ phase: 'finished', items: [{ state: 'restart' }] }), true);
-});
-
-test('a batch still running has nothing to report yet', () => {
-  assert.equal(batchNeedsAttention({ phase: 'running', items: [{ state: 'failed' }] }), false);
-});
+import { actionNeedsAttention } from '../../ui/shell/activity.ts';
 
 test('a single update needs attention when it threw, failed or needs a restart', () => {
   assert.equal(actionNeedsAttention(undefined), false);

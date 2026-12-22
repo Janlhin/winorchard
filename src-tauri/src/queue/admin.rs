@@ -1,0 +1,127 @@
+//! When the queue asks for administrator rights. `elevated.rs` starts one helper that may update a fixed list of
+//! apps after one Windows prompt. Apps added later aren't on its list: when enough of them wait, a new helper, for
+//! everything still to do, takes over after another prompt. A single app asks by itself, if it needs to at all.
+
+use std::collections::HashSet;
+
+use tauri::AppHandle;
+
+use super::order::{self, Rank};
+use super::{ItemState, Queue, QueueItem};
+use crate::elevated::{self, Helper, Start};
+use crate::winget::{Action, Outcome, Package};
+use crate::{debug, per_user};
+
+/// The fewest apps that are worth an administrator prompt; a single app asks on its own anyway.
+const MIN_APPS_FOR_HELPER: usize = 2;
+
+/// The helper of one run of the queue.
+#[derive(Default)]
+pub struct Admin {
+    helper: Option<Helper>,
+    /// Apps Windows already asked about, so a No isn't followed by the same question.
+    asked: HashSet<String>,
+}
+
+impl Admin {
+    /// Called before each app; asks Windows if that is worth it now. Blocks until the user answered.
+    pub fn prepare(&mut self, queue: &Queue, app: &AppHandle, next: &QueueItem) {
+        // A PowerShell update closes PowerShell processes, the helper's included: let it go first.
+        if order::rank(&next.pkg) == Rank::PowerShell {
+            self.helper = None;
+            return;
+        }
+        if self.asked.contains(&next.pkg.id) || !wants_helper(next) {
+            return;
+        }
+        let waiting: Vec<Package> = queue
+            .view()
+            .items
+            .into_iter()
+            .filter(|item| item.state == ItemState::Waiting && wants_helper(item))
+            .map(|item| item.pkg)
+            .collect();
+        if !worth_asking(&waiting, &self.asked) {
+            return;
+        }
+        self.asked.extend(waiting.iter().map(|pkg| pkg.id.clone()));
+        queue.change(app, |view| view.asking_for_admin = true);
+        let granted = self.ask(&waiting);
+        queue.change(app, |view| {
+            view.asking_for_admin = false;
+            view.admin_declined = !granted;
+        });
+    }
+
+    fn ask(&mut self, packages: &[Package]) -> bool {
+        match Helper::start(packages) {
+            Start::Ready(helper) => {
+                self.helper = Some(helper);
+                return true;
+            }
+            Start::Declined => {}
+            Start::Failed(reason) => debug::log(&format!("No administrator helper: {reason}")),
+        }
+        false
+    }
+
+    /// Updates the app with the helper; `None` when it has to run the normal way.
+    pub fn update(&mut self, item: &QueueItem) -> Option<Outcome> {
+        let helper = self.helper.as_mut()?;
+        let covered = item.action == Action::Update && item.elevate && helper.covers(&item.pkg.id);
+        covered.then(|| helper.update(&item.pkg.id))
+    }
+}
+
+/// Only when at least two of the waiting apps are new to Windows' prompt.
+fn worth_asking(waiting: &[Package], asked: &HashSet<String>) -> bool {
+    waiting.iter().filter(|pkg| !asked.contains(&pkg.id)).count() >= MIN_APPS_FOR_HELPER
+}
+
+/// The helper can't install. Apps installed for this account only (per_user.rs) would land in the wrong place if
+/// updated as administrator, and PowerShell would close the helper: those run the normal way.
+fn wants_helper(item: &QueueItem) -> bool {
+    item.elevate
+        && item.action == Action::Update
+        && elevated::can_cover(&item.pkg)
+        && order::rank(&item.pkg) != Rank::PowerShell
+        && !per_user::is_per_user(&item.pkg.name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::package;
+    use super::*;
+
+    fn item(id: &str, action: Action, elevate: bool) -> QueueItem {
+        QueueItem {
+            pkg: package(id),
+            action,
+            state: ItemState::Waiting,
+            message: String::new(),
+            elevate,
+        }
+    }
+
+    #[test]
+    fn one_prompt_for_several_apps_and_none_for_a_single_one() {
+        let (a, b, c) = (package("A.A"), package("B.B"), package("C.C"));
+        let mut asked = HashSet::new();
+        assert!(!worth_asking(std::slice::from_ref(&a), &asked));
+        assert!(worth_asking(&[a.clone(), b.clone()], &asked));
+        asked.extend(["A.A".to_string(), "B.B".to_string()]);
+        assert!(
+            !worth_asking(&[b.clone(), c.clone()], &asked),
+            "one new app isn't worth it"
+        );
+        assert!(worth_asking(&[b, c, package("D.D")], &asked));
+    }
+
+    #[test]
+    fn installs_and_powershell_never_use_the_helper() {
+        assert!(wants_helper(&item("Not.Installed.Here", Action::Update, true)));
+        assert!(!wants_helper(&item("Not.Installed.Here", Action::Update, false)));
+        assert!(!wants_helper(&item("Not.Installed.Here", Action::Install, true)));
+        assert!(!wants_helper(&item("Microsoft.PowerShell", Action::Update, true)));
+    }
+}

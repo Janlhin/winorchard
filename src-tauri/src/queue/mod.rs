@@ -1,0 +1,389 @@
+//! The queue: every update and install goes through it, one app at a time (many Windows installers can't run side by
+//! side). It runs here in Rust, on its own thread, so it carries on whatever the window does. After each change the
+//! window gets the whole queue as a `QueueChanged` event; `commands/queue.rs` holds what the window can ask for.
+//! Order: `order.rs`. Carrying on after WinOrchard was closed halfway: `pending.rs`. Administrator rights: `admin.rs`.
+
+mod admin;
+pub mod order;
+pub mod pending;
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager};
+use tauri_specta::Event;
+
+use crate::debug;
+use crate::sample::{self, Sample};
+use crate::winget::{self, Action, Outcome, Package};
+use admin::Admin;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemState {
+    Waiting,
+    Running,
+    Done,
+    /// Done, but Windows has to restart to finish it.
+    Restart,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct QueueItem {
+    pub pkg: Package,
+    pub action: Action,
+    pub state: ItemState,
+    /// Why it failed, in plain words; empty otherwise.
+    pub message: String,
+    /// Whether it may use the shared administrator prompt (Settings > "One administrator prompt for several apps").
+    #[serde(skip)]
+    elevate: bool,
+}
+
+/// The whole queue, as the window shows it.
+#[derive(Debug, Clone, Default, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueView {
+    /// Goes up with every change, so the window can tell which of two answers is newer.
+    pub revision: u32,
+    /// In the order they run: finished ones first, then the running one, then those waiting.
+    pub items: Vec<QueueItem>,
+    pub running: bool,
+    /// Windows is asking for administrator rights right now.
+    pub asking_for_admin: bool,
+    /// The user said No to that prompt during this run, so each app that needs it asks on its own.
+    pub admin_declined: bool,
+}
+
+/// Sent to the window after every change.
+#[derive(Debug, Clone, Serialize, Type, Event)]
+pub struct QueueChanged(pub QueueView);
+
+impl QueueView {
+    /// Adds apps. One already waiting or running is left alone; one that finished before (a failure tried again)
+    /// moves to the back. Returns whether the caller has to start the worker.
+    fn add(&mut self, packages: Vec<Package>, action: Action, elevate: bool) -> bool {
+        if !self.running {
+            self.items.retain(|item| item.state != ItemState::Done);
+            self.admin_declined = false;
+        }
+        for pkg in packages {
+            let same = self.items.iter().position(|item| is_app(item, &pkg.id, &pkg.source));
+            match same.map(|index| self.items[index].state) {
+                Some(ItemState::Waiting | ItemState::Running) => continue,
+                Some(_) => drop(self.items.remove(same.unwrap_or_default())),
+                None => {}
+            }
+            self.items.push(QueueItem {
+                pkg,
+                action,
+                state: ItemState::Waiting,
+                message: String::new(),
+                elevate,
+            });
+        }
+        self.sort_waiting();
+        let start = !self.running && self.next().is_some();
+        self.running |= start;
+        start
+    }
+
+    /// Runtimes and PowerShell go last, also behind apps added later. Finished and running apps keep their place.
+    fn sort_waiting(&mut self) {
+        self.items.sort_by_key(|item| {
+            let waiting = item.state == ItemState::Waiting;
+            (waiting, waiting.then(|| order::rank(&item.pkg)))
+        });
+    }
+
+    fn remove_waiting(&mut self, id: &str, source: &str) {
+        self.items
+            .retain(|item| item.state != ItemState::Waiting || !is_app(item, id, source));
+    }
+
+    /// The running app is never cut off; everything after it leaves the queue.
+    fn stop(&mut self) {
+        self.items.retain(|item| item.state != ItemState::Waiting);
+    }
+
+    fn clear_finished(&mut self) {
+        self.items
+            .retain(|item| matches!(item.state, ItemState::Waiting | ItemState::Running));
+    }
+
+    fn next(&self) -> Option<&QueueItem> {
+        self.items.iter().find(|item| item.state == ItemState::Waiting)
+    }
+
+    fn finish(&mut self, outcome: Outcome) {
+        let Some(item) = self.items.iter_mut().find(|item| item.state == ItemState::Running) else {
+            return;
+        };
+        item.state = match (outcome.success, outcome.restart_needed) {
+            (false, _) => ItemState::Failed,
+            (true, true) => ItemState::Restart,
+            (true, false) => ItemState::Done,
+        };
+        item.message = if outcome.success {
+            String::new()
+        } else {
+            outcome.message
+        };
+    }
+
+    /// The updates a cut-off queue would have to carry on with. Installs aren't offered again: they aren't in the
+    /// list of updates the window offers them from.
+    fn unfinished_updates(&self) -> Vec<pending::PendingApp> {
+        self.items
+            .iter()
+            .filter(|item| item.action == Action::Update)
+            .filter(|item| matches!(item.state, ItemState::Waiting | ItemState::Running))
+            .map(|item| pending::PendingApp {
+                id: item.pkg.id.clone(),
+                name: item.pkg.name.clone(),
+            })
+            .collect()
+    }
+}
+
+/// winget's ids don't tell upper from lower case.
+fn is_app(item: &QueueItem, id: &str, source: &str) -> bool {
+    item.pkg.id.eq_ignore_ascii_case(id) && item.pkg.source == source
+}
+
+/// Tauri manages one `Queue` for the whole app (see `main.rs`).
+#[derive(Default)]
+pub struct Queue {
+    view: Mutex<QueueView>,
+}
+
+impl Queue {
+    pub fn view(&self) -> QueueView {
+        self.lock().clone()
+    }
+
+    pub fn add(self: &Arc<Self>, app: &AppHandle, packages: Vec<Package>, action: Action, elevate: bool) {
+        let start = self.change(app, |view| view.add(packages, action, elevate));
+        if start {
+            let (queue, app) = (Arc::clone(self), app.clone());
+            std::thread::spawn(move || queue.work(&app));
+        }
+    }
+
+    pub fn remove(&self, app: &AppHandle, id: &str, source: &str) {
+        self.change(app, |view| view.remove_waiting(id, source));
+    }
+
+    pub fn stop(&self, app: &AppHandle) {
+        self.change(app, QueueView::stop);
+    }
+
+    pub fn clear_finished(&self, app: &AppHandle) {
+        self.change(app, QueueView::clear_finished);
+    }
+
+    /// Runs what is waiting until nothing is, including apps added meanwhile.
+    fn work(&self, app: &AppHandle) {
+        debug::log("Queue started");
+        let mut admin = Admin::default();
+        while let Some(next) = self.next_or_end(app) {
+            let pretend = app.state::<Sample>().active() || sample::is_sample_id(&next.pkg.id);
+            if !pretend {
+                admin.prepare(self, app, &next);
+            }
+            // It may have been removed while Windows was asking.
+            if !self.begin(app, &next) {
+                continue;
+            }
+            let outcome = if pretend {
+                std::thread::sleep(sample::RUN_TIME);
+                app.state::<Sample>()
+                    .action(&next.pkg.id, next.action == Action::Update)
+            } else {
+                run_one(&next, &mut admin)
+            };
+            self.change(app, |view| view.finish(outcome));
+        }
+        debug::log("Queue finished");
+    }
+
+    /// The next app, or the end of this run. Both under one lock, so an app added at the last moment either is seen
+    /// here or starts a new run.
+    fn next_or_end(&self, app: &AppHandle) -> Option<QueueItem> {
+        if let Some(next) = self.lock().next() {
+            return Some(next.clone());
+        }
+        self.change(app, |view| {
+            let next = view.next().cloned();
+            view.running = next.is_some();
+            next
+        })
+    }
+
+    fn begin(&self, app: &AppHandle, next: &QueueItem) -> bool {
+        self.change(app, |view| {
+            let waiting = view
+                .items
+                .iter_mut()
+                .find(|item| item.state == ItemState::Waiting && is_app(item, &next.pkg.id, &next.pkg.source));
+            let Some(item) = waiting else {
+                return false;
+            };
+            item.state = ItemState::Running;
+            // An app added while Windows was asking may have been sorted in front of it.
+            view.items.sort_by_key(|item| match item.state {
+                ItemState::Waiting => 2,
+                ItemState::Running => 1,
+                _ => 0,
+            });
+            true
+        })
+    }
+
+    /// Every change goes through here: it is saved for a restart, and the window hears about it.
+    fn change<T>(&self, app: &AppHandle, edit: impl FnOnce(&mut QueueView) -> T) -> T {
+        let mut view = self.lock();
+        let result = edit(&mut view);
+        view.revision += 1;
+        if !view.items.iter().any(|item| sample::is_sample_id(&item.pkg.id)) {
+            pending::save(&pending::default_file(), &view.unfinished_updates());
+        }
+        let copy = view.clone();
+        // Not held while the window is told: its own calls need the queue too.
+        drop(view);
+        if let Err(error) = QueueChanged(copy).emit(app) {
+            debug::log(&format!("Couldn't tell the window about the queue: {error}"));
+        }
+        result
+    }
+
+    fn lock(&self) -> MutexGuard<'_, QueueView> {
+        // Nothing here can be left half-changed by a panic, so a poisoned lock is still good.
+        self.view.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+fn run_one(item: &QueueItem, admin: &mut Admin) -> Outcome {
+    if let Some(outcome) = admin.update(item) {
+        return outcome;
+    }
+    let outcome = winget::run_action(item.action, &item.pkg.id, &item.pkg.source);
+    if outcome.success && item.action == Action::Install {
+        winget::cache::remember_installed(&winget::cache::installed_file(), &item.pkg);
+    }
+    outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub fn package(id: &str) -> Package {
+        Package {
+            name: id.into(),
+            id: id.into(),
+            version: "1".into(),
+            available: Some("2".into()),
+            source: "winget".into(),
+        }
+    }
+
+    fn add(view: &mut QueueView, ids: &[&str]) -> bool {
+        view.add(ids.iter().map(|id| package(id)).collect(), Action::Update, true)
+    }
+
+    fn run_next(view: &mut QueueView, success: bool) {
+        let index = view
+            .items
+            .iter()
+            .position(|item| item.state == ItemState::Waiting)
+            .unwrap();
+        view.items[index].state = ItemState::Running;
+        view.finish(Outcome {
+            success,
+            message: if success { "" } else { "Blocked" }.into(),
+            restart_needed: false,
+            code: None,
+        });
+    }
+
+    fn ids(view: &QueueView) -> Vec<&str> {
+        view.items.iter().map(|item| item.pkg.id.as_str()).collect()
+    }
+
+    #[test]
+    fn apps_added_during_a_run_wait_their_turn_and_start_no_second_worker() {
+        let mut view = QueueView::default();
+        assert!(add(&mut view, &["A.A"]));
+        view.items[0].state = ItemState::Running;
+        assert!(!add(&mut view, &["B.B", "a.a"]), "one worker at a time");
+        assert_eq!(ids(&view), ["A.A", "B.B"], "the running app isn't added twice");
+    }
+
+    #[test]
+    fn runtimes_stay_behind_apps_added_later() {
+        let mut view = QueueView::default();
+        add(
+            &mut view,
+            &["Microsoft.PowerShell", "Microsoft.DotNet.Runtime.8", "A.A"],
+        );
+        view.items[0].state = ItemState::Running;
+        add(&mut view, &["B.B"]);
+        assert_eq!(
+            ids(&view),
+            ["A.A", "B.B", "Microsoft.DotNet.Runtime.8", "Microsoft.PowerShell"]
+        );
+    }
+
+    #[test]
+    fn stopping_leaves_the_running_app_alone() {
+        let mut view = QueueView::default();
+        add(&mut view, &["A.A", "B.B", "C.C"]);
+        view.items[0].state = ItemState::Running;
+        view.remove_waiting("B.B", "winget");
+        view.remove_waiting("A.A", "winget");
+        assert_eq!(ids(&view), ["A.A", "C.C"]);
+        view.stop();
+        assert_eq!(ids(&view), ["A.A"]);
+    }
+
+    #[test]
+    fn a_failure_stays_until_it_is_tried_again_or_cleared() {
+        let mut view = QueueView::default();
+        add(&mut view, &["A.A", "B.B"]);
+        run_next(&mut view, false);
+        run_next(&mut view, true);
+        view.running = false;
+        assert_eq!(view.items[0].message, "Blocked");
+
+        assert!(add(&mut view, &["C.C"]));
+        assert_eq!(ids(&view), ["A.A", "C.C"], "only what went well makes room");
+        add(&mut view, &["A.A"]);
+        assert_eq!(ids(&view), ["C.C", "A.A"]);
+        assert_eq!(view.items[1].state, ItemState::Waiting);
+
+        run_next(&mut view, false);
+        view.clear_finished();
+        assert_eq!(ids(&view), ["A.A"]);
+    }
+
+    #[test]
+    fn adding_nothing_starts_nothing() {
+        let mut view = QueueView::default();
+        assert!(!add(&mut view, &[]));
+        assert!(!view.running);
+    }
+
+    #[test]
+    fn only_unfinished_updates_are_kept_for_a_restart() {
+        let mut view = QueueView::default();
+        add(&mut view, &["A.A", "B.B", "C.C"]);
+        view.add(vec![package("D.D")], Action::Install, true);
+        run_next(&mut view, true);
+        view.items[1].state = ItemState::Running;
+        let left: Vec<String> = view.unfinished_updates().into_iter().map(|app| app.id).collect();
+        assert_eq!(left, ["B.B", "C.C"]);
+    }
+}

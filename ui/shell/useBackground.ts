@@ -5,27 +5,26 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { describe } from '../batch/BatchView';
-import { isBusy, type Batch } from '../batch/useBatch';
-import { commands, events } from '../bindings';
+import { commands, events, type QueueView } from '../bindings';
 import { t, type Language } from '../i18n/language';
-import { actionNeedsAttention, batchNeedsAttention } from './activity';
+import { describe, queueNeedsAttention } from '../queue/queueState';
+import { actionNeedsAttention } from './activity';
 
 type Quit = 'no' | 'asking' | 'afterStep';
 
 export type QuitQuestion = { quitting: boolean; onKeepRunning: () => void; onStopAndQuit: () => void };
 
 export function useBackground(
-  batch: Batch,
+  queue: QueueView,
   acting: boolean,
   updatingItself: boolean,
   language: Language,
   stopWork: () => void,
 ): QuitQuestion | null {
   const [quit, setQuit] = useState<Quit>('no');
-  const working = isBusy(batch) || acting || updatingItself;
-  const needsAttention = useNeedsAttention(batch, acting);
-  const status = statusText(batch, working, needsAttention);
+  const working = queue.running || acting || updatingItself;
+  const needsAttention = useNeedsAttention(queue, acting);
+  const status = statusText(queue, working, needsAttention);
 
   useEffect(() => {
     void commands.setTrayLabels(t('Open WinOrchard'), t('Quit'));
@@ -61,17 +60,19 @@ export function useBackground(
 }
 
 /** Looks only at the work that ran last; an older failure was on screen already. */
-function useNeedsAttention(batch: Batch, acting: boolean): boolean {
+function useNeedsAttention(queue: QueueView, acting: boolean): boolean {
   const client = useQueryClient();
-  const last = useRef<'batch' | 'action'>('batch');
-  if (isBusy(batch)) last.current = 'batch';
+  const last = useRef<'queue' | 'action'>('queue');
+  if (queue.running) last.current = 'queue';
   else if (acting) last.current = 'action';
-  if (last.current === 'batch') return batchNeedsAttention(batch);
+  if (last.current === 'queue') return queueNeedsAttention(queue);
   return !acting && actionNeedsAttention(client.getMutationCache().getAll().slice(-1)[0]?.state);
 }
 
-function statusText(batch: Batch, working: boolean, needsAttention: boolean): string {
+function statusText(queue: QueueView, working: boolean, needsAttention: boolean): string {
   if (needsAttention) return t('Something needs your attention');
   if (!working) return '';
-  return isBusy(batch) ? describe(batch, batch.items.length).title : t('Working…');
+  if (!queue.running) return t('Working…');
+  const { title, subtitle } = describe(queue);
+  return subtitle ? `${title} · ${subtitle}` : title;
 }

@@ -6,7 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from 'preact';
 import { queryClient, showCachedUpdates } from './api/queries';
 import { App } from './App';
-import { BatchProvider } from './batch/useBatch';
+import { QueueProvider } from './queue/useQueue';
 import { initDeveloperMode } from './settings/Developer';
 import { readPreferences } from './settings/preferences';
 import { disableBrowserFeatures } from './shell/noBrowser';
@@ -14,11 +14,14 @@ import './styles/app.css';
 
 disableBrowserFeatures();
 
+/** Read when apps are added, so the setting counts from the next one on. */
+const onePrompt = () => readPreferences().elevateBatches;
+
 render(
   <QueryClientProvider client={queryClient}>
-    <BatchProvider>
+    <QueueProvider elevate={onePrompt}>
       <App />
-    </BatchProvider>
+    </QueueProvider>
   </QueryClientProvider>,
   document.getElementById('root')!,
 );

@@ -38,7 +38,7 @@ without typing a single command.
 - **Update all** (or Ctrl/Shift-click a few) updates them one after another with **a single Windows administrator
   prompt**. Runtimes and PowerShell go last, since their installers close other programs.
 - Close the window whenever you like: updates carry on, with their progress in the notification area icon.
-- If WinOrchard closes mid-batch, it offers to carry on where it stopped.
+- If WinOrchard closes halfway through its updates, it offers to carry on where it stopped.
 - When something fails, the reason is explained in plain words, not as an error code.
 - Skip a version, or hide an app that updates itself.
 

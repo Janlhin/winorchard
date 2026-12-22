@@ -10,6 +10,7 @@ WinOrchard updates, installs and looks after your Windows apps in one window, on
 ### ✨ New
 
 - **WinOrchard updates itself.** One click in the title bar downloads the new version, installs it out of sight and opens it again.
+- **A queue.** Press Update on as many apps as you like, or install new ones meanwhile: they run one after another, with progress in the bottom right corner. Remove waiting apps, or try failed ones again.
 - **Release notes.** They open once after an update, and any time from Settings.
 - **Keeps running in the notification area.** Close the window and updates carry on, with their progress in the icon's tooltip. An idle window gives its memory back.
 - **Animations** like those of Windows 11's own apps. They follow Windows' "Animation effects" setting.
@@ -17,6 +18,7 @@ WinOrchard updates, installs and looks after your Windows apps in one window, on
 ### 🛠 Improved
 
 - **More app logos, and sharper ones.** Apps that showed a letter now get their logo from the Start menu.
+- **Tidier Settings,** with the project, its version and its links on top.
 
 ### 🐛 Fixed
 

@@ -38,7 +38,7 @@ const TEXT = {
     return t('Check for updates when WinOrchard opens');
   },
   get elevate() {
-    return t('One administrator prompt per batch');
+    return t('One administrator prompt for several apps');
   },
   get unknown() {
     return t('Show apps with an unknown version');
@@ -174,7 +174,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
           <Card
             title={TEXT.elevate}
             description={t(
-              'Windows asks once for a batch. Apps installed just for your account skip the administrator helper.',
+              'Windows asks once instead of for each app. Apps installed just for your account skip the administrator helper.',
             )}
           >
             <Switch label={TEXT.elevate} checked={preferences.elevateBatches} change={() => toggle('elevateBatches')} />

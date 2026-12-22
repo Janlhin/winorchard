@@ -6,18 +6,14 @@
 import { diagnosticText, t } from '../i18n/language';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useRef, useState } from 'preact/hooks';
-import {
-  useInstallPackage,
-  useRunTopgradeSteps,
-  useStepPreview,
-  useTopgradeAvailable,
-  useTopgradeSteps,
-} from '../api/queries';
-import type { SystemResult, TopgradeStep } from '../bindings';
+import { useRunTopgradeSteps, useStepPreview, useTopgradeAvailable, useTopgradeSteps } from '../api/queries';
+import type { Package, SystemResult, TopgradeStep } from '../bindings';
 import { BusyBar, BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
 import { Switch } from '../components/Switch';
+import { findItem, isPending } from '../queue/queueState';
+import { useQueue } from '../queue/useQueue';
 import { isReady, stepIcon } from './stepLook';
 
 const TEXT = {
@@ -93,6 +89,15 @@ const TEXT = {
   },
 };
 
+/** Installed through the queue; when that ends, `useQueue` looks for it again. */
+const TOPGRADE: Package = {
+  id: 'topgrade-rs.topgrade',
+  name: 'Topgrade',
+  source: 'winget',
+  version: '',
+  available: null,
+};
+
 export function useSystem(active: boolean) {
   const availability = useTopgradeAvailable(active);
   const steps = useTopgradeSteps(active && availability.data === true);
@@ -105,7 +110,8 @@ export function useSystem(active: boolean) {
   const preview = useStepPreview(
     active && !steps.isFetching && !run.isPending && confirm.length === 0 ? selected?.id : undefined,
   );
-  const install = useInstallPackage();
+  const { queue, add } = useQueue();
+  const install = findItem(queue, TOPGRADE);
 
   const rows = steps.data ?? [];
   // Only ready steps can be included; the user switches them off one by one (`disabled`).
@@ -138,14 +144,7 @@ export function useSystem(active: boolean) {
   }
 
   function installTopgrade() {
-    install.mutate(
-      { id: 'topgrade-rs.topgrade', name: 'Topgrade', source: 'winget', version: 'Unknown', available: null },
-      {
-        onSuccess: (outcome) => {
-          if (outcome.success) void availability.refetch();
-        },
-      },
-    );
+    add([TOPGRADE], 'install');
   }
 
   return {
@@ -314,14 +313,14 @@ function Setup({ state, busy }: { state: State; busy: boolean }) {
       <h1 class="text-xl font-semibold">{TEXT.setup}</h1>
       <p class="text-muted">{TEXT.setupDescription}</p>
       <div class="flex gap-3">
-        <Button variant="accent" disabled={busy || state.install.isPending} onClick={state.installTopgrade}>
-          {state.install.isPending ? TEXT.installing : TEXT.install}
+        <Button variant="accent" disabled={busy || isPending(state.install)} onClick={state.installTopgrade}>
+          {isPending(state.install) ? TEXT.installing : TEXT.install}
         </Button>
         <Button onClick={() => openUrl('https://github.com/topgrade-rs/topgrade')}>{TEXT.learn}</Button>
       </div>
-      {(state.install.error || state.install.data?.success === false) && (
+      {state.install?.state === 'failed' && (
         <p role="alert" class="text-critical">
-          {diagnosticText(state.install.error?.message ?? state.install.data?.message ?? '')}
+          {diagnosticText(state.install.message)}
         </p>
       )}
     </div>

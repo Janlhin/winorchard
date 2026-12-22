@@ -81,11 +81,6 @@ select {
   transform: translateX(18px);
 }
 
-/* The batch's progress bar, moving to its next step. */
-.motion-progress {
-  transition: width var(--motion-slow) var(--motion-ease);
-}
-
 /* Work of unknown length. It says "still busy", so it keeps moving when animations are off, as WinUI's does. */
 .motion-busy {
   animation: motion-busy 1.6s ease-in-out infinite;

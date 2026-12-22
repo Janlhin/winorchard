@@ -97,7 +97,8 @@ pub fn search(query: &str) -> Result<Vec<Package>, String> {
 }
 
 /// Whether to update an installed app or install a new one.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub enum Action {
     Update,
     Install,
