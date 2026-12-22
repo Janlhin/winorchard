@@ -32,7 +32,7 @@ export function Button(props: Props) {
       disabled={disabled}
       aria-label={label}
       title={tooltip ?? label}
-      style={minWidth ? { minWidth } : undefined}
+      style={minWidth ? { minWidth: `${minWidth}px` } : undefined}
       class={`inline-flex h-8 items-center justify-center gap-2 rounded-control text-sm ${shape} ${LOOKS[variant]} disabled:opacity-40`}
     >
       {children}

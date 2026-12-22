@@ -30,7 +30,7 @@ export type GlyphName = keyof typeof GLYPHS;
 
 export function Glyph({ name, size = 16 }: { name: GlyphName; size?: number }) {
   return (
-    <span aria-hidden="true" class="font-icons leading-none" style={{ fontSize: size }}>
+    <span aria-hidden="true" class="font-icons leading-none" style={{ fontSize: `${size}px` }}>
       {GLYPHS[name]}
     </span>
   );
