@@ -146,7 +146,7 @@ export function DetailsCard({ pkg, details, loading }: CardProps) {
           {TEXT.loading}
         </p>
       )}
-      {details?.description && <p class="mb-4 line-clamp-4 text-muted select-text">{details.description}</p>}
+      {details?.description && <p class="mb-4 wrap-break-word text-muted select-text">{details.description}</p>}
       <dl class="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
         <Row label={TEXT.publisher}>{details?.publisher ?? <Faint>{missing}</Faint>}</Row>
         <Row label={TEXT.website}>
