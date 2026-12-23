@@ -17,3 +17,12 @@ test('language selection changes known copy and keeps unmatched text', () => {
     setLanguage('en');
   }
 });
+
+test("the installer's own exit code stays behind a translated message", () => {
+  setLanguage('zh-CN');
+  assert.equal(
+    diagnosticText('The installer reported an error. (0x8A150049, exit code 1603)'),
+    `${t('The installer reported an error.')} (0x8A150049, exit code 1603)`,
+  );
+  setLanguage('en');
+});

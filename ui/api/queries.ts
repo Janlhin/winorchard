@@ -36,9 +36,12 @@ export function useUpdates() {
   });
 }
 
-/** Publisher, links and description from the catalog; null when winget has none. Kept for the session. */
+/**
+ * Publisher, links and description from the catalog; null when winget has none. Kept for the session. winget sometimes
+ * fails while it is busy, so it's asked once more.
+ */
 export function usePackageDetails(pkg: Package) {
-  return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source) });
+  return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source), retry: 1 });
 }
 
 export function useSearchPackages(query: string) {

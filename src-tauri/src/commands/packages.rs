@@ -55,7 +55,7 @@ pub async fn package_details(sample: State<'_, Sample>, id: String, source: Stri
     if sample.active() || sample::is_sample_id(&id) {
         return Ok(None);
     }
-    on_worker(move || details::show(&id, &source)).await
+    on_worker(move || details::show(&id, &source)).await?
 }
 
 /// Runs slow work (a winget or Topgrade call) off the thread that answers the window.

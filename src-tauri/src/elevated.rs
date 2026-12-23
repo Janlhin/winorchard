@@ -84,6 +84,8 @@ struct RawResult {
     reboot: bool,
     message: Option<String>,
     code: Option<String>,
+    /// The installer's own exit code; 0 when it had none.
+    exit: Option<u32>,
 }
 
 /// Only plain winget ids from the winget catalog go to the helper: letters, digits and `. _ + -`.
@@ -123,6 +125,11 @@ impl Helper {
         };
         let ids = allowed.iter().map(|a| a.id.to_string()).collect();
         wait_until_ready(dir, process, ids)
+    }
+
+    /// True when it stopped by itself, such as when an installer closed every PowerShell.
+    pub fn has_ended(&self) -> bool {
+        self.process.has_exited()
     }
 
     pub fn covers(&self, id: &str) -> bool {
@@ -224,7 +231,7 @@ fn read_result(file: &Path) -> Outcome {
     let message = if raw.status == "Refused" {
         raw.message.unwrap_or_default()
     } else {
-        errors::explain(&raw.status, code.as_deref(), raw.message.as_deref())
+        errors::explain(&raw.status, code.as_deref(), raw.exit, raw.message.as_deref())
     };
     Outcome {
         success: false,
@@ -304,11 +311,11 @@ fn helper_script(allowed: &[Allowed], dir: &Path) -> String {
           $job=Get-ChildItem $dir -Filter *.job | Sort-Object Name | Select-Object -First 1;\
           if(-not $job){{Start-Sleep -Milliseconds 250;continue}};\
           $n=$job.BaseName;$id=(Get-Content $job.FullName -Raw).Trim();Remove-Item $job.FullName;\
-          $out=[ordered]@{{Status='Refused';Reboot=$false;Message='Not in this batch';Code=''}};\
+          $out=[ordered]@{{Status='Refused';Reboot=$false;Message='Not in this batch';Code='';Exit=0}};\
           $a=$allowed | Where-Object {{$_.Id -ceq $id}} | Select-Object -First 1;\
           if($a){{try{{$h=@{{Id=$a.Id;MatchOption='Equals';Mode='Silent'}};if($a.Source){{$h.Source=$a.Source}};\
            $r=Update-WinGetPackage @h;$out.Status=[string]$r.Status;$out.Reboot=[bool]$r.RebootRequired;\
-           $out.Message=[string]$r.ExtendedErrorCode.Message;\
+           $out.Exit=[uint32]$r.InstallerErrorCode;$out.Message=[string]$r.ExtendedErrorCode.Message;\
            if($r.ExtendedErrorCode){{$out.Code='0x{{0:X8}}' -f $r.ExtendedErrorCode.HResult}}\
           }}catch{{$out.Status='Error';$out.Message=$_.Exception.Message}}}};\
           $tmp=Join-Path $dir \"$n.tmp\";($out|ConvertTo-Json -Compress)|Set-Content $tmp -Encoding utf8;\
@@ -365,6 +372,20 @@ fn unique_name() -> String {
         .unwrap_or_default()
         .as_nanos();
     format!("{nanos:x}-{}", std::process::id())
+}
+
+#[cfg(test)]
+impl Helper {
+    /// A helper played by a test: `process` stands in for PowerShell, and the test writes the results into `dir`.
+    pub fn for_test(dir: &Path, process: std::process::Child, id: &str) -> Self {
+        use std::os::windows::io::IntoRawHandle;
+        Helper {
+            dir: dir.into(),
+            process: ProcessHandle(process.into_raw_handle()),
+            allowed: HashSet::from([id.to_string()]),
+            next_job: 0,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -441,6 +462,35 @@ mod tests {
         .unwrap();
         assert!(elsewhere.exists() && document.exists());
         assert!(!app.exists(), "the shortcut and its empty folder are gone");
+    }
+
+    /// Runs the real script, without administrator rights and with a made-up update in place of winget's.
+    #[test]
+    fn the_helper_says_how_an_update_ended() {
+        let update = "function Update-WinGetPackage($Id,$MatchOption,$Mode,$Source){\
+            [pscustomobject]@{Status='InstallError';RebootRequired=$false;InstallerErrorCode=[uint32]1603;\
+            ExtendedErrorCode=[Runtime.InteropServices.COMException]::new('',0x8A150049)}}";
+        let folder = tempfile::tempdir().unwrap();
+        let allowed = [Allowed {
+            id: "A.A",
+            source: "winget",
+        }];
+        let script = helper_script(&allowed, folder.path()).replace("Import-Module Microsoft.WinGet.Client", update);
+        fs::write(folder.path().join("00001.job"), "A.A").unwrap();
+        fs::write(folder.path().join("00002.job"), "Not.Allowed").unwrap();
+        let helper = thread::spawn(move || powershell::run(&script, &[]));
+        let last = folder.path().join("00002.result");
+        let started = Instant::now();
+        while !last.exists() && started.elapsed() < READY_TIMEOUT {
+            thread::sleep(POLL_INTERVAL);
+        }
+        fs::write(folder.path().join("quit"), "1").unwrap();
+        helper.join().unwrap().unwrap();
+        assert_eq!(
+            read_result(&folder.path().join("00001.result")).message,
+            "The installer reported an error. (0x8A150049, exit code 1603)"
+        );
+        assert_eq!(read_result(&last).message, "Not in this batch");
     }
 
     #[test]

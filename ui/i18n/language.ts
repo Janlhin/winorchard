@@ -19,8 +19,8 @@ export function t(english: string, ...values: Array<string | number>): string {
   });
 }
 
-/** Preserve winget’s code and any unrecognized diagnostic text. */
+/** Preserve winget’s code, the installer’s exit code and any unrecognized diagnostic text. */
 export function diagnosticText(message: string): string {
-  const suffix = message.match(/ \(0x[\da-f]+\)$/i)?.[0];
+  const suffix = message.match(/ \(0x[\da-f]+(, exit code \d+)?\)$/i)?.[0];
   return suffix ? t(message.slice(0, -suffix.length)) + suffix : t(message);
 }

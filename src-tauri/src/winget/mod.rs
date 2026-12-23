@@ -113,14 +113,7 @@ pub fn run_action(action: Action, id: &str, source: &str) -> Outcome {
         Action::Update => "Update-WinGetPackage",
         Action::Install => "Install-WinGetPackage",
     };
-    let script = format!(
-        "{PRELUDE}$a=@{{Id=$env:WINORCHARD_ID;MatchOption='Equals';Mode='Silent'}};\
-         if($env:WINORCHARD_SOURCE){{$a.Source=$env:WINORCHARD_SOURCE}};\
-         $r={cmdlet} @a;\
-         $c=if($r.ExtendedErrorCode){{'0x{{0:X8}}' -f $r.ExtendedErrorCode.HResult}}else{{''}};\
-         [pscustomobject]@{{Status=[string]$r.Status;Reboot=[bool]$r.RebootRequired;Code=$c;\
-         Detail=[string]$r.ExtendedErrorCode.Message}} | ConvertTo-Json -Compress"
-    );
+    let script = format!("{PRELUDE}{}", action_script(cmdlet));
     let env = [("WINORCHARD_ID", id), ("WINORCHARD_SOURCE", source)];
     let result = debug::timed(
         &format!("{cmdlet} {id}"),
@@ -140,6 +133,18 @@ pub fn run_action(action: Action, id: &str, source: &str) -> Outcome {
     })
 }
 
+/// Runs one of winget's commands on the app in the environment variables, and prints a `RawOutcome`.
+fn action_script(cmdlet: &str) -> String {
+    format!(
+        "$a=@{{Id=$env:WINORCHARD_ID;MatchOption='Equals';Mode='Silent'}};\
+         if($env:WINORCHARD_SOURCE){{$a.Source=$env:WINORCHARD_SOURCE}};\
+         $r={cmdlet} @a;\
+         $c=if($r.ExtendedErrorCode){{'0x{{0:X8}}' -f $r.ExtendedErrorCode.HResult}}else{{''}};\
+         [pscustomobject]@{{Status=[string]$r.Status;Reboot=[bool]$r.RebootRequired;Code=$c;\
+         Exit=[uint32]$r.InstallerErrorCode;Detail=[string]$r.ExtendedErrorCode.Message}} | ConvertTo-Json -Compress"
+    )
+}
+
 fn describe_outcome(outcome: &Outcome) -> String {
     let status = if outcome.success { "Ok" } else { "not done" };
     if outcome.restart_needed {
@@ -156,6 +161,8 @@ struct RawOutcome {
     status: String,
     reboot: bool,
     code: Option<String>,
+    /// The installer's own exit code; 0 when it had none.
+    exit: Option<u32>,
     detail: Option<String>,
 }
 
@@ -171,7 +178,7 @@ fn parse_outcome(json: &str) -> Result<Outcome, String> {
             code: None,
         });
     }
-    let message = errors::explain(&raw.status, code.as_deref(), raw.detail.as_deref());
+    let message = errors::explain(&raw.status, code.as_deref(), raw.exit, raw.detail.as_deref());
     Ok(Outcome {
         success: false,
         message,
@@ -271,6 +278,21 @@ mod tests {
         assert!(!outcome.success);
         assert!(outcome.message.contains("install folder"));
         assert_eq!(outcome.code.as_deref(), Some("0x8A15005F"));
+    }
+
+    /// Runs the real script on a made-up update, with a result like the one winget's module gives.
+    #[cfg(windows)]
+    #[test]
+    fn a_failed_installer_says_how_it_ended() {
+        let update = "function Test-Update($Id,$MatchOption,$Mode,$Source){\
+            [pscustomobject]@{Status='InstallError';RebootRequired=$false;InstallerErrorCode=[uint32]1603;\
+            ExtendedErrorCode=[Runtime.InteropServices.COMException]::new('',0x8A150049)}};";
+        let env = [("WINORCHARD_ID", "A.A"), ("WINORCHARD_SOURCE", "winget")];
+        let json = powershell::run(&format!("{update}{}", action_script("Test-Update")), &env).unwrap();
+        assert_eq!(
+            parse_outcome(&json).unwrap().message,
+            "The installer reported an error. (0x8A150049, exit code 1603)"
+        );
     }
 
     #[test]

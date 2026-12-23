@@ -15,6 +15,9 @@ use crate::debug;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// winget's exit code when the catalog has no such app.
+const NO_PACKAGES_FOUND: i32 = 0x8A15_0014_u32 as i32;
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Details {
@@ -24,8 +27,8 @@ pub struct Details {
     pub description: Option<String>,
 }
 
-/// `None` when winget has no entry for the app or can't be run.
-pub fn show(id: &str, source: &str) -> Option<Details> {
+/// `None` when winget has no entry for the app.
+pub fn show(id: &str, source: &str) -> Result<Option<Details>, String> {
     let mut command = Command::new("winget");
     command.args([
         "show",
@@ -41,19 +44,24 @@ pub fn show(id: &str, source: &str) -> Option<Details> {
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
 
-    let result = debug::timed(
+    debug::timed(
         &format!("winget show {id}"),
-        || command.output().map_err(|e| e.to_string()),
-        |output| {
-            if output.status.success() {
-                "ok".into()
-            } else {
-                format!("exit {}", output.status)
-            }
+        || {
+            let output = command.output().map_err(|e| e.to_string())?;
+            read(output.status.code(), &String::from_utf8_lossy(&output.stdout))
         },
-    );
-    let output = result.ok().filter(|o| o.status.success())?;
-    Some(parse(&String::from_utf8_lossy(&output.stdout)))
+        |details| if details.is_some() { "ok" } else { "no entry" }.into(),
+    )
+}
+
+/// `None` when winget has no entry for the app; an error when it had a problem of its own.
+fn read(code: Option<i32>, output: &str) -> Result<Option<Details>, String> {
+    match code {
+        Some(0) => Ok(Some(parse(output))),
+        Some(NO_PACKAGES_FOUND) => Ok(None),
+        Some(code) => Err(format!("winget had a problem. (0x{code:08X})")),
+        None => Err("winget was closed.".into()),
+    }
 }
 
 /// Reads the top-level `Key: value` lines; the description may continue on indented lines below it,
@@ -90,13 +98,18 @@ fn parse(output: &str) -> Details {
             .map(|(_, v)| v.trim().to_string())
             .filter(|v| !v.is_empty())
     };
-    let web_address = |key: &str| get(key).filter(|v| v.starts_with("https://") || v.starts_with("http://"));
+    let web_address = |key: &str| get(key).filter(|address| is_web_address(address));
     Details {
         publisher: get("Publisher"),
         website: web_address("Homepage").or_else(|| web_address("Publisher Url")),
         release_notes: web_address("Release Notes Url"),
         description: get("Description"),
     }
+}
+
+/// The window shows an address's host and opens it, so it has to be a whole one.
+fn is_web_address(text: &str) -> bool {
+    tauri::Url::parse(text).is_ok_and(|url| matches!(url.scheme(), "https" | "http"))
 }
 
 #[cfg(test)]
@@ -148,6 +161,21 @@ mod tests {
         let details = parse("Publisher Url: https://example.com\nHomepage: not a link\nRelease Notes Url: file://x\n");
         assert_eq!(details.website.as_deref(), Some("https://example.com"));
         assert_eq!(details.release_notes, None);
+    }
+
+    #[test]
+    fn a_problem_of_wingets_own_is_not_a_missing_entry() {
+        assert!(read(Some(0), OBS).unwrap().is_some());
+        // "No packages found", then "Internal Error": see `winget error`.
+        assert_eq!(read(Some(0x8A15_0014_u32 as i32), ""), Ok(None));
+        assert!(read(Some(0x8A15_0001_u32 as i32), "").is_err());
+    }
+
+    #[test]
+    fn an_address_no_browser_could_open_is_left_out() {
+        let details = parse("Homepage: https://\nRelease Notes Url: HTTPS://example.com/new\n");
+        assert_eq!(details.website, None);
+        assert_eq!(details.release_notes.as_deref(), Some("HTTPS://example.com/new"));
     }
 
     #[test]

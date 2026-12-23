@@ -9,7 +9,7 @@ use tauri::AppHandle;
 use super::order::{self, Rank};
 use super::{ItemState, Queue, QueueItem};
 use crate::elevated::{self, Helper, Start};
-use crate::winget::{Action, Outcome, Package};
+use crate::winget::{Action, Outcome, Package, errors};
 use crate::{debug, per_user};
 
 /// The fewest apps that are worth an administrator prompt; a single app asks on its own anyway.
@@ -67,9 +67,17 @@ impl Admin {
 
     /// Updates the app with the helper; `None` when it has to run the normal way.
     pub fn update(&mut self, item: &QueueItem) -> Option<Outcome> {
+        if self.helper.as_ref().is_some_and(Helper::has_ended) {
+            debug::problem("The administrator helper stopped early; the rest runs without it");
+            self.helper = None;
+        }
         let helper = self.helper.as_mut()?;
         let covered = item.action == Action::Update && item.elevate && helper.covers(&item.pkg.id);
-        covered.then(|| helper.update(&item.pkg.id))
+        if !covered {
+            return None;
+        }
+        let outcome = helper.update(&item.pkg.id);
+        (!errors::refuses_administrator(outcome.code.as_deref())).then_some(outcome)
     }
 }
 
@@ -90,6 +98,8 @@ fn wants_helper(item: &QueueItem) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::process::{Command, Stdio};
+
     use super::super::tests::{BOTH, package};
     use super::*;
 
@@ -116,6 +126,44 @@ mod tests {
             "one new app isn't worth it"
         );
         assert!(worth_asking(&[b, c, package("D.D")], &asked));
+    }
+
+    #[test]
+    fn apps_after_a_helper_that_died_run_the_normal_way() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut process = Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
+        process.wait().unwrap();
+        let mut admin = Admin {
+            helper: Some(Helper::for_test(folder.path(), process, "A.A")),
+            ..Admin::default()
+        };
+        assert!(admin.update(&item("A.A", Action::Update, true)).is_none());
+    }
+
+    /// Plays a helper whose update ends with `code`, and returns what the queue is told.
+    fn update_ending_with(code: &str) -> Option<Outcome> {
+        let folder = tempfile::tempdir().unwrap();
+        // Waits for input until this test is done.
+        let mut process = Command::new("cmd")
+            .args(["/d", "/c", "set /p wait="])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let _keeps_it_open = process.stdin.take();
+        let mut admin = Admin {
+            helper: Some(Helper::for_test(folder.path(), process, "A.A")),
+            ..Admin::default()
+        };
+        let answer = format!(r#"{{"Status":"InstallError","Reboot":false,"Message":"","Code":"{code}","Exit":0}}"#);
+        std::fs::write(folder.path().join("00001.result"), answer).unwrap();
+        admin.update(&item("A.A", Action::Update, true))
+    }
+
+    #[test]
+    fn an_app_that_refuses_administrator_rights_runs_the_normal_way() {
+        assert!(update_ending_with("0x8A150056").is_none());
+        assert!(update_ending_with("0x8A150049").is_some_and(|outcome| !outcome.success));
     }
 
     #[test]
