@@ -25,6 +25,8 @@ pub fn executable() -> PathBuf {
 pub fn run(script: &str, env: &[(&str, &str)]) -> Result<String, String> {
     let mut command = Command::new(executable());
     command.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+    // PowerShell 7 colors its errors even when no terminal shows them.
+    command.env("NO_COLOR", "1");
     for (key, value) in env {
         command.env(key, value);
     }
@@ -42,4 +44,17 @@ pub fn run(script: &str, env: &[(&str, &str)]) -> Result<String, String> {
         return Err(format!("PowerShell exited with {}", output.status));
     }
     Err(message)
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// The window shows this text. A shell that sets NO_COLOR itself hides the fault.
+    #[test]
+    fn an_error_is_plain_text() {
+        let error = run("$ErrorActionPreference='Stop';Import-Module Does.Not.Exist", &[]).unwrap_err();
+        assert!(error.contains("Does.Not.Exist"));
+        assert!(!error.contains('\u{1b}'), "{error:?}");
+    }
 }
