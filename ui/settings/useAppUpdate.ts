@@ -5,6 +5,8 @@
  */
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { commands } from '../bindings';
+import { describeError } from '../shell/describeError';
 import { looksSame, type DownloadSize } from './downloadSize';
 
 const CHECK_TIMEOUT_MS = 30_000;
@@ -24,6 +26,12 @@ export function useAppUpdate(busy: boolean) {
   const [status, setStatus] = useState<AppUpdateStatus>('idle');
   const active = status === 'downloading' || status === 'downloaded' || status === 'installing';
 
+  /** `step`: what WinOrchard was doing, for the log. */
+  function fail(step: string, error: unknown) {
+    setStatus('error');
+    void commands.logProblem(`WinOrchard's own update, ${step}: ${describeError(error)}`);
+  }
+
   async function find() {
     if (!enabled || active || status === 'checking') return;
     setStatus('checking');
@@ -33,8 +41,8 @@ export function useAppUpdate(busy: boolean) {
       update.current = found;
       setVersion(found?.version ?? '');
       setStatus(found ? 'available' : 'current');
-    } catch {
-      setStatus('error');
+    } catch (error) {
+      fail('check', error);
     }
   }
 
@@ -46,8 +54,8 @@ export function useAppUpdate(busy: boolean) {
     try {
       await download(update.current, setProgress);
       setStatus(canceled.current ? 'available' : 'downloaded');
-    } catch {
-      setStatus('error');
+    } catch (error) {
+      fail('download', error);
     }
   }
 
@@ -55,7 +63,7 @@ export function useAppUpdate(busy: boolean) {
     if (status !== 'downloaded' || busy) return;
     setStatus('installing');
     // Ends this process; the new version starts by itself.
-    update.current?.install({ restartAfterInstall: true }).catch(() => setStatus('error'));
+    update.current?.install({ restartAfterInstall: true }).catch((error) => fail('install', error));
   }, [status, busy]);
 
   /** Used when quitting: a download that is still going on ends without installing. */

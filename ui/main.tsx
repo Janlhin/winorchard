@@ -10,9 +10,11 @@ import { QueueProvider } from './queue/useQueue';
 import { initDeveloperMode } from './settings/Developer';
 import { readPreferences } from './settings/preferences';
 import { disableBrowserFeatures } from './shell/noBrowser';
+import { logWindowErrors } from './shell/windowErrors';
 import './styles/app.css';
 
 disableBrowserFeatures();
+logWindowErrors();
 
 /** Read when apps are added, so the setting counts from the next one on. */
 const onePrompt = () => readPreferences().elevateBatches;

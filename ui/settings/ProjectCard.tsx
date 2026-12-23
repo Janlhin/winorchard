@@ -32,9 +32,9 @@ const TEXT = {
 };
 
 type AppUpdate = ReturnType<typeof useAppUpdate>;
-type Props = { version: string; appUpdate: AppUpdate; onShowNotes: () => void };
+type Props = { version: string; appUpdate: AppUpdate; onShowNotes: () => void; onReport: () => void };
 
-export function ProjectCard({ version, appUpdate, onShowNotes }: Props) {
+export function ProjectCard({ version, appUpdate, onShowNotes, onReport }: Props) {
   const status = updateStatus(appUpdate);
   return (
     <section class="flex items-start gap-4 rounded-card border border-line bg-card p-4">
@@ -50,7 +50,7 @@ export function ProjectCard({ version, appUpdate, onShowNotes }: Props) {
             {REPOSITORY}
           </Link>
           <Link onClick={onShowNotes}>{TEXT.whatsNew}</Link>
-          <Link onClick={() => openUrl(`${REPOSITORY_URL}/issues/new`)}>{TEXT.report}</Link>
+          <Link onClick={onReport}>{TEXT.report}</Link>
         </p>
       </div>
       <div class="flex max-w-48 shrink-0 flex-col items-end gap-2 text-right">

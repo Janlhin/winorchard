@@ -151,6 +151,9 @@ impl Helper {
             "[admin] update {id}: {} in {seconds:.1} s",
             describe(&outcome)
         ));
+        if !outcome.success {
+            debug::problem(&format!("[admin] update {id}: {}", outcome.message));
+        }
         outcome
     }
 }
@@ -240,7 +243,7 @@ fn describe(outcome: &Outcome) -> String {
     match (outcome.success, outcome.restart_needed) {
         (true, true) => "Ok (restart needed)".into(),
         (true, false) => "Ok".into(),
-        (false, _) => outcome.message.clone(),
+        (false, _) => "not done".into(),
     }
 }
 
@@ -305,7 +308,7 @@ fn run_as_administrator(script: &str) -> Result<ProcessHandle, Start> {
         debug::log("Administrator helper: the user said No to the Windows prompt");
         return Err(Start::Declined);
     }
-    debug::log(&format!("Administrator helper failed to start (error {error})"));
+    debug::problem(&format!("Administrator helper failed to start (error {error})"));
     Err(Start::Failed(format!("Windows error {error}")))
 }
 

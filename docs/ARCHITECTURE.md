@@ -26,7 +26,8 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `single_instance.rs`     | Lets the app open only once: a second start opens or shows the first one's window.                                    |
 | `background.rs`          | Keeps the app in the notification area when its window closes: the icon, freeing the window, Quit.                    |
 | `app_info.rs`            | The app's name, version and data folder (`%LOCALAPPDATA%\WinOrchard`).                                                |
-| `debug.rs`               | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended.                                     |
+| `debug.rs`               | The log (`<data folder>\logs\app.log`): what ran, how long it took, how it ended, and where it crashed.               |
+| `problem_report.rs`      | The text of "Report a problem": versions and the log's newest problems, with names hidden.                            |
 | `powershell.rs`          | Runs a PowerShell script with no console window; user input goes in environment variables.                            |
 | `commands/mod.rs`        | The list of commands the window may call.                                                                             |
 | `commands/packages.rs`   | Updates, search, update and install, each on a worker thread.                                                         |
@@ -44,7 +45,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely.                   |
 | `topgrade/mod.rs`        | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.                           |
 | `topgrade/steps.rs`      | Reads Topgrade's help and dry-run summary into steps and their state.                                                 |
-| `commands/app.rs`        | Opens the data folder.                                                                                                |
+| `commands/app.rs`        | Opens the data folder, logs the window's problems, writes the problem report.                                         |
 | `commands/icons.rs`      | App icons for the lists, on a worker thread.                                                                          |
 | `commands/developer.rs`  | Settings > Developer (shown by "Developer mode"): sample mode, the log, caches, the admin prompt.                     |
 | `commands/system.rs`     | The System tab: is Topgrade there, its steps, run or preview one.                                                     |
@@ -54,29 +55,30 @@ generates into `ui/bindings.ts` each time a development build starts.
 
 ## Window: `ui/`
 
-| File                     | What it does                                                                                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.tsx`               | Starts the window inside TanStack Query's provider.                                                                                                        |
-| `App.tsx`                | The layout: title bar, tabs and list on the left, selected app on the right.                                                                               |
-| `queue/`                 | `useQueue` (the queue as Rust sends it), `queueState` (what it means), `QueueCard` (bottom right corner), `QueueAction` (an app's main button and result). |
-| `shell/noBrowser.ts`     | Switches off the web view's browser behavior: right-click menu, reload, print, find, zoom.                                                                 |
-| `shell/`                 | The window's frame: `TitleBar` (own caption buttons, settings gear, `UpdateButton`), `TabStrip`, `QuitPrompt`.                                             |
-| `shell/useBackground.ts` | Tells Rust whether the window may be freed when it closes (`activity.ts` decides), and handles Quit.                                                       |
-| `bindings.ts`            | Generated from the Rust commands. Never edit by hand.                                                                                                      |
-| `api/client.ts`          | Turns command results into values or thrown errors.                                                                                                        |
-| `api/queries.ts`         | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.                                                                   |
-| `components/`            | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `GitHubMark`, `InfoBar`.                                               |
-| `motion/`                | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).                                                                |
-| `settings/`              | Appearance, update preferences, and `useAppUpdate`: WinOrchard's own one-click updates. `ProjectCard` is the top of the page, `Card` its blocks.           |
-| `releaseNotes/`          | "What's new": when it opens (`useReleaseNotes`), the format (`format.ts`, also used by `tools/release-notes.mjs`) and the dialog.                          |
-| `project.ts`             | The GitHub address, for links and release notes.                                                                                                           |
-| `api/releaseNotes.ts`    | Fetches a version's notes from its GitHub release.                                                                                                         |
-| `system/`                | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.                                                              |
-| `discover/`              | The Discover tab: search, install, and Installed / Update for apps already on the PC.                                                                      |
-| `i18n/`                  | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                                                                             |
-| `updates/`               | `SelectionView` (several apps selected), The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`.                |
-| `styles/app.css`         | Design tokens (`@theme`) and base styles.                                                                                                                  |
-| `styles/motion.css`      | Animation lengths and the `motion-…` classes; off when Windows' animation effects are off.                                                                 |
+| File                     | What it does                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.tsx`               | Starts the window inside TanStack Query's provider.                                                                                                                                           |
+| `App.tsx`                | The layout: title bar, tabs and list on the left, selected app on the right.                                                                                                                  |
+| `queue/`                 | `useQueue` (the queue as Rust sends it), `queueState` (what it means), `QueueCard` (bottom right corner), `QueueAction` (an app's main button and result).                                    |
+| `shell/noBrowser.ts`     | Switches off the web view's browser behavior: right-click menu, reload, print, find, zoom.                                                                                                    |
+| `shell/`                 | The window's frame: `TitleBar` (own caption buttons, settings gear, `UpdateButton`), `TabStrip`, `QuitPrompt`.                                                                                |
+| `shell/useBackground.ts` | Tells Rust whether the window may be freed when it closes (`activity.ts` decides), and handles Quit.                                                                                          |
+| `shell/windowErrors.ts`  | Writes errors in the window's code to the log.                                                                                                                                                |
+| `bindings.ts`            | Generated from the Rust commands. Never edit by hand.                                                                                                                                         |
+| `api/client.ts`          | Turns command results into values or thrown errors.                                                                                                                                           |
+| `api/queries.ts`         | One hook per kind of data (`useUpdates`, `useUpdatePackage`, …). Screens use only these.                                                                                                      |
+| `components/`            | Shared blocks: `Button`, `Switch`, `Busy`, `AppIcon`, `Glyph` (Segoe Fluent Icons), `GitHubMark`, `InfoBar`.                                                                                  |
+| `motion/`                | `useListMotion`: list rows glide when one leaves or arrives (`rowShifts.ts` does the sums).                                                                                                   |
+| `settings/`              | Appearance, update preferences, and `useAppUpdate`: WinOrchard's own one-click updates. `ProjectCard` is the top of the page, `Card` its blocks, `ProblemReport` the text for a GitHub issue. |
+| `releaseNotes/`          | "What's new": when it opens (`useReleaseNotes`), the format (`format.ts`, also used by `tools/release-notes.mjs`) and the dialog.                                                             |
+| `project.ts`             | The GitHub address, for links and release notes.                                                                                                                                              |
+| `api/releaseNotes.ts`    | Fetches a version's notes from its GitHub release.                                                                                                                                            |
+| `system/`                | The System tab (Topgrade); `stepLook.ts`: each tool's icon and whether it starts switched on.                                                                                                 |
+| `discover/`              | The Discover tab: search, install, and Installed / Update for apps already on the PC.                                                                                                         |
+| `i18n/`                  | `t()` and the Simplified Chinese text (`zh-CN.json`); English is the fallback.                                                                                                                |
+| `updates/`               | `SelectionView` (several apps selected), The Updates tab: `UpdateList`, `UpdateDetail`, `selection.ts` (click, Ctrl, Shift), `versions.ts`.                                                   |
+| `styles/app.css`         | Design tokens (`@theme`) and base styles.                                                                                                                                                     |
+| `styles/motion.css`      | Animation lengths and the `motion-…` classes; off when Windows' animation effects are off.                                                                                                    |
 
 ## Adding things
 

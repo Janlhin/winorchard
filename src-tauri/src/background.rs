@@ -140,7 +140,7 @@ pub fn open_window(app: &AppHandle) {
         // Copied out first: the main thread needs this lock to close a window, and building one waits for that thread.
         let placement = *lock(&background.placement);
         if let Err(error) = build_window(&app, placement) {
-            debug::log(&format!("Couldn't open the window: {error}"));
+            debug::problem(&format!("Couldn't open the window: {error}"));
         }
     });
 }
@@ -261,7 +261,7 @@ pub fn request_quit(app: &AppHandle) {
     }
     open_window(app);
     if let Err(error) = QuitRequested.emit(app) {
-        debug::log(&format!("Couldn't ask the window about quitting: {error}"));
+        debug::problem(&format!("Couldn't ask the window about quitting: {error}"));
     }
 }
 

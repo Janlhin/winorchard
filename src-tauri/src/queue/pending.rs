@@ -29,7 +29,7 @@ pub fn save(file: &Path, rest: &[PendingApp]) {
     let written = fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))
         .and_then(|_| fs::write(file, serde_json::to_string(rest).unwrap_or_default()));
     if let Err(error) = written {
-        debug::log(&format!("Saving the queue failed: {error}"));
+        debug::problem(&format!("Saving the queue failed: {error}"));
     }
 }
 

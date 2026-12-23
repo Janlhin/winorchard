@@ -1,0 +1,203 @@
+//! The text of "Report a problem": versions and the newest problems from the log, for a GitHub issue. In English, for
+//! whoever reads the issue. The person sees and can change it first (ui/settings/ProblemReport.tsx); nothing is sent
+//! from here. The account's and PC's names are hidden.
+
+use serde::Deserialize;
+
+use crate::{app_info, debug, powershell};
+
+const PROBLEMS_SHOWN: usize = 15;
+/// Shorter names are left alone: hiding every "al" would make the text unreadable.
+const MIN_NAME_CHARS: usize = 3;
+/// What ends a folder's name: characters Windows doesn't allow in one.
+const ENDS_FOLDER_NAME: &[char] = &['\\', '/', ':', '*', '?', '"', '<', '>', '|', '\n'];
+
+/// Each answer is empty when that part is missing.
+const VERSIONS_SCRIPT: &str = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;\
+    $w=try{[string](winget --version)}catch{''};\
+    $m=Get-Module -ListAvailable Microsoft.WinGet.Client | Sort-Object Version -Descending | Select-Object -First 1;\
+    [pscustomobject]@{Winget=$w;Module=[string]$m.Version;PowerShell=[string]$PSVersionTable.PSVersion} | ConvertTo-Json -Compress";
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Versions {
+    winget: String,
+    module: String,
+    power_shell: String,
+}
+
+/// Takes a second or two (it starts PowerShell): call it from a worker thread.
+pub fn write(released: bool, sample: bool) -> String {
+    let versions = powershell::run(VERSIONS_SCRIPT, &[])
+        .ok()
+        .and_then(|json| serde_json::from_str(json.trim()).ok())
+        .unwrap_or_default();
+    let web_view = tauri::webview_version().unwrap_or_default();
+    let text = layout(
+        released,
+        sample,
+        &windows_version(),
+        &versions,
+        &web_view,
+        &debug::recent_problems(PROBLEMS_SHOWN),
+    );
+    let name = |variable| std::env::var(variable).unwrap_or_default();
+    hide_names(&text, &[(&name("USERNAME"), "<you>"), (&name("COMPUTERNAME"), "<pc>")])
+}
+
+fn layout(
+    released: bool,
+    sample: bool,
+    windows: &str,
+    versions: &Versions,
+    web_view: &str,
+    problems: &[String],
+) -> String {
+    let or_missing = |version: &str| if version.is_empty() { "not found" } else { version }.to_string();
+    let build = if released { "released" } else { "local build" };
+    let mut lines = vec![
+        "### What happened".to_string(),
+        String::new(),
+        String::new(),
+        String::new(),
+        "### Versions".to_string(),
+        String::new(),
+        format!("- WinOrchard {} ({build})", app_info::VERSION),
+        format!("- {windows}"),
+        format!("- winget: {}", or_missing(&versions.winget)),
+        format!("- Microsoft.WinGet.Client: {}", or_missing(&versions.module)),
+        format!("- PowerShell: {}", or_missing(&versions.power_shell)),
+        format!("- WebView2: {}", or_missing(web_view)),
+    ];
+    if sample {
+        lines.push("- Sample data is on".into());
+    }
+    lines.extend([String::new(), "### Recent problems".into(), String::new()]);
+    if problems.is_empty() {
+        lines.push("None".into());
+    } else {
+        lines.push("```text".into());
+        lines.extend(problems.iter().map(|problem| problem.replace("```", "~~~")));
+        lines.push("```".into());
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Like "Windows 11 25H2 (26200.1234)". Windows 11 still calls itself Windows 10 here; its builds start at 22000.
+fn windows_version() -> String {
+    use winreg::RegKey;
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    const FIRST_WINDOWS_11_BUILD: u32 = 22_000;
+
+    let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+    else {
+        return "Windows".into();
+    };
+    let build: String = key.get_value("CurrentBuild").unwrap_or_default();
+    let revision: u32 = key.get_value("UBR").unwrap_or_default();
+    let release: String = key.get_value("DisplayVersion").unwrap_or_default();
+    let is_11 = build
+        .parse::<u32>()
+        .is_ok_and(|number| number >= FIRST_WINDOWS_11_BUILD);
+    let name = if is_11 { "Windows 11" } else { "Windows 10" };
+    format!("{name} {release} ({build}.{revision})")
+}
+
+/// Hides the account's folder in every path under `\Users\` (it can differ from the account's name, and hold
+/// spaces), then the given names wherever they stand as a word of their own.
+fn hide_names(text: &str, names: &[(&str, &str)]) -> String {
+    let mut hidden = hide_home_folders(text);
+    for (name, instead) in names {
+        if name.chars().count() >= MIN_NAME_CHARS {
+            hidden = replace_word(&hidden, name, instead);
+        }
+    }
+    hidden
+}
+
+fn hide_home_folders(text: &str) -> String {
+    let mut hidden = String::with_capacity(text.len());
+    let mut rest = text;
+    // ASCII lower case keeps every byte in its place, so a position found there fits the original too.
+    while let Some(found) = rest.to_ascii_lowercase().find("users") {
+        let (before, from_name) = rest.split_at(found + "users".len());
+        hidden.push_str(before);
+        let folder = from_name.trim_start_matches(['\\', '/']);
+        hidden.push_str(&from_name[..from_name.len() - folder.len()]);
+        if folder.len() == from_name.len() {
+            rest = from_name;
+            continue;
+        }
+        hidden.push_str("<you>");
+        rest = &folder[folder.find(ENDS_FOLDER_NAME).unwrap_or(folder.len())..];
+    }
+    hidden + rest
+}
+
+/// Replaces `word`, in any mix of capitals, where no letter or digit touches it.
+fn replace_word(text: &str, word: &str, instead: &str) -> String {
+    let same = |a: &char, b: &char| a.to_lowercase().eq(b.to_lowercase());
+    let text: Vec<char> = text.chars().collect();
+    let word: Vec<char> = word.chars().collect();
+    let mut result = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < text.len() {
+        let end = at + word.len();
+        let matches = end <= text.len() && text[at..end].iter().zip(&word).all(|(a, b)| same(a, b));
+        let starts = at == 0 || !text[at - 1].is_alphanumeric();
+        let ends = text.get(end).is_none_or(|next| !next.is_alphanumeric());
+        if matches && starts && ends {
+            result.push_str(instead);
+            at = end;
+        } else {
+            result.push(text[at]);
+            at += 1;
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_home_folder_is_hidden_even_with_spaces_in_it() {
+        let hide = |text| hide_names(text, &[]);
+        assert_eq!(
+            hide(r"No file C:\Users\Sam O'Neil Doe\AppData\x.exe"),
+            r"No file C:\Users\<you>\AppData\x.exe"
+        );
+        assert_eq!(hide(r"c:\\USERS\\SAMONE~1\\Temp"), r"c:\\USERS\\<you>\\Temp");
+        assert_eq!(hide("C:/Users/Sam Doe"), "C:/Users/<you>");
+        assert_eq!(hide("Two users are signed in"), "Two users are signed in");
+    }
+
+    #[test]
+    fn names_are_hidden_as_whole_words_in_any_capitals() {
+        let names = [("Sam Doe", "<you>"), ("DESK-1", "<pc>"), ("al", "<you>")];
+        assert_eq!(
+            hide_names(r"desk-1\sam doe: SamDoe.Editor, all", &names),
+            r"<pc>\<you>: SamDoe.Editor, all"
+        );
+        assert_eq!(hide_names("É: élodie", &[("ÉLODIE", "<you>")]), "É: <you>");
+    }
+
+    #[test]
+    fn the_report_says_what_is_missing_and_lists_the_problems() {
+        let versions = Versions {
+            winget: "v1.12".into(),
+            ..Versions::default()
+        };
+        let problems = ["2026-12-22 00:00:00.000Z  FAILED: x".to_string()];
+        let text = layout(true, false, "Windows 11", &versions, "143", &problems);
+        assert!(text.starts_with("### What happened\n"));
+        assert!(text.contains("(released)\n- Windows 11\n- winget: v1.12\n- Microsoft.WinGet.Client: not found\n"));
+        assert!(text.contains("```text\n2026-12-22 00:00:00.000Z  FAILED: x\n```"));
+        assert!(!text.contains("Sample"));
+        assert!(
+            layout(false, true, "", &versions, "", &[])
+                .ends_with("- Sample data is on\n\n### Recent problems\n\nNone\n")
+        );
+    }
+}

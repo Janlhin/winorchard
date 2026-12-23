@@ -254,7 +254,7 @@ impl Queue {
         // Not held while the window is told: its own calls need the queue too.
         drop(view);
         if let Err(error) = QueueChanged(copy).emit(app) {
-            debug::log(&format!("Couldn't tell the window about the queue: {error}"));
+            debug::problem(&format!("Couldn't tell the window about the queue: {error}"));
         }
         result
     }

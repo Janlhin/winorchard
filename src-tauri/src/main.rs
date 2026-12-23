@@ -12,6 +12,7 @@ mod elevated;
 mod icons;
 mod per_user;
 mod powershell;
+mod problem_report;
 mod queue;
 mod sample;
 mod single_instance;
@@ -22,6 +23,7 @@ fn main() {
     let Some(instance) = single_instance::claim() else {
         return;
     };
+    debug::log_crashes();
     debug::log(&format!("{} {} started", app_info::NAME, app_info::VERSION));
     let commands = commands::builder();
 

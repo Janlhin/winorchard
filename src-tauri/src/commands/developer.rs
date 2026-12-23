@@ -2,20 +2,16 @@
 //! shows them when "Developer mode" is on. None of them installs or updates anything. Sample mode is in `sample.rs`.
 
 use std::io::ErrorKind;
-use std::path::PathBuf;
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::debug::log_file;
 use crate::sample::{self, Sample};
-use crate::{app_info, winget};
+use crate::winget;
 
 /// How many of the log's last lines Settings shows.
 const LOG_LINES_SHOWN: usize = 250;
-
-fn log_file() -> PathBuf {
-    app_info::data_dir().join("logs/app.log")
-}
 
 /// Switches sample mode; returns whether it is on (the `--sample` argument keeps it on).
 #[tauri::command]
