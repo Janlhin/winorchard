@@ -169,22 +169,35 @@ struct RawOutcome {
 fn parse_outcome(json: &str) -> Result<Outcome, String> {
     let raw: RawOutcome =
         serde_json::from_str(json.trim()).map_err(|e| format!("Unexpected answer from winget: {e}"))?;
-    let code = raw.code.filter(|c| !c.is_empty());
-    if raw.status == "Ok" {
-        return Ok(Outcome {
+    Ok(outcome(
+        &raw.status,
+        raw.reboot,
+        raw.code,
+        raw.exit,
+        raw.detail.as_deref(),
+    ))
+}
+
+/// What winget's answer means, whether it ran the normal way or in the administrator helper. winget's module never says
+/// that a restart is needed (its `RebootRequired` is always false), so the installer's exit code decides.
+pub fn outcome(status: &str, reboot: bool, code: Option<String>, exit: Option<u32>, detail: Option<&str>) -> Outcome {
+    let code = code.filter(|c| !c.is_empty());
+    let finishes_with_restart = errors::finishes_with_restart(code.as_deref(), exit);
+    let restart_needed = reboot || finishes_with_restart;
+    if status == "Ok" || finishes_with_restart {
+        return Outcome {
             success: true,
             message: String::new(),
-            restart_needed: raw.reboot,
+            restart_needed,
             code: None,
-        });
+        };
     }
-    let message = errors::explain(&raw.status, code.as_deref(), raw.exit, raw.detail.as_deref());
-    Ok(Outcome {
+    Outcome {
         success: false,
-        message,
-        restart_needed: raw.reboot,
+        message: errors::explain(status, code.as_deref(), exit, detail),
+        restart_needed,
         code,
-    })
+    }
 }
 
 /// ConvertTo-Json prints nothing for no results and a bare object for one; accept all three shapes.
@@ -293,6 +306,24 @@ mod tests {
             parse_outcome(&json).unwrap().message,
             "The installer reported an error. (0x8A150049, exit code 1603)"
         );
+    }
+
+    /// winget's module never sets its own restart flag, so the installer's exit code has to say it.
+    #[test]
+    fn an_installer_that_asks_for_a_restart_is_done_and_needs_one() {
+        let finished = r#"{"Status":"Ok","Reboot":false,"Code":"","Exit":3010,"Detail":""}"#;
+        let restarting = r#"{"Status":"InstallError","Reboot":false,"Code":"0x8A15010B","Exit":1641,"Detail":""}"#;
+        for json in [finished, restarting] {
+            let outcome = parse_outcome(json).unwrap();
+            assert!(outcome.success && outcome.restart_needed, "{json}");
+        }
+        let first = r#"{"Status":"InstallError","Reboot":false,"Code":"0x8A15010A","Exit":8,"Detail":""}"#;
+        assert!(
+            !parse_outcome(first).unwrap().success,
+            "it hasn't installed anything yet"
+        );
+        let plain = r#"{"Status":"Ok","Reboot":false,"Code":"","Exit":0,"Detail":""}"#;
+        assert!(!parse_outcome(plain).unwrap().restart_needed);
     }
 
     #[test]
