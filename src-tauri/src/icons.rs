@@ -1,57 +1,85 @@
 //! App icons for the lists. Windows-only: for each app, the icon of the program its uninstall entry names, or of its
 //! Start menu entry, or failing both an icon already saved in the `IconCache` folder of the data folder (the WinUI
 //! version of WinOrchard saved the icons it downloaded there; this version only reads them). `icons.ps1` does the
-//! finding. Returned as PNGs (base64), keyed by lower-case winget id. The command is in `commands/icons.rs`.
+//! finding. Returned as PNGs (base64), keyed by lower-case winget id, and kept in `icon_cache.rs`. The command is in `commands/icons.rs`.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::icon_cache::{self, IconCache};
 use crate::{debug, powershell};
 
 const ICON_SCRIPT: &str = include_str!("icons.ps1");
 
 type Icons = BTreeMap<String, String>;
 
-/// Icons found since WinOrchard started, so a window that opens again shows them at once.
-static FOUND: Mutex<Icons> = Mutex::new(Icons::new());
+/// The icons found so far, read from disk on first use. A window that opens shows these at once.
+static FOUND: Mutex<Option<IconCache>> = Mutex::new(None);
 
 /// `names` maps winget id to app name (the name finds the app in Windows). Apps without an icon are left out.
 pub fn find(names: &BTreeMap<String, String>) -> Result<Icons, String> {
-    let known = FOUND.lock().unwrap_or_else(|error| error.into_inner()).clone();
-    let missing = without_icon(names, &known);
-    if missing.is_empty() {
-        return Ok(only(names, &known));
+    let missing = with_found(|found| without_icon(names, found));
+    if !missing.is_empty() {
+        let new = look_up(&missing)?;
+        debug::log(&format!("App icons: {} resolved", new.len()));
+        with_found(|found| remember(found, new));
     }
-
-    let missing = serde_json::to_string(&missing).map_err(|error| error.to_string())?;
-    let json = debug::timed(
-        "App icons",
-        || powershell::run(ICON_SCRIPT, &[("WINORCHARD_ICON_NAMES", &missing)]),
-        |_| "read".into(),
-    )?;
-    let new = by_lowercase_id(&json)?;
-    debug::log(&format!("App icons: {} resolved", new.len()));
-
-    let mut found = FOUND.lock().unwrap_or_else(|error| error.into_inner());
-    found.extend(new);
-    Ok(only(names, &found))
+    Ok(with_found(|found| only(names, found)))
 }
 
-fn without_icon(names: &BTreeMap<String, String>, known: &Icons) -> BTreeMap<String, String> {
-    let is_missing = |id: &String| !known.contains_key(&id.to_lowercase());
+/// After an app was updated or installed: its icon may be a new one.
+pub fn forget(id: &str) {
+    with_found(|found| {
+        if found.remove(id) {
+            found.save(&icon_cache::default_file());
+        }
+    });
+}
+
+fn look_up(names: &BTreeMap<String, String>) -> Result<Icons, String> {
+    let names = serde_json::to_string(names).map_err(|error| error.to_string())?;
+    let json = debug::timed(
+        "App icons",
+        || powershell::run(ICON_SCRIPT, &[("WINORCHARD_ICON_NAMES", &names)]),
+        |_| "read".into(),
+    )?;
+    by_lowercase_id(&json)
+}
+
+fn remember(found: &mut IconCache, new: Icons) {
+    if new.is_empty() {
+        return;
+    }
+    let now = since_1970();
+    for (id, png) in new {
+        found.add(&id, png, now);
+    }
+    found.save(&icon_cache::default_file());
+}
+
+fn with_found<T>(use_it: impl FnOnce(&mut IconCache) -> T) -> T {
+    let mut found: MutexGuard<Option<IconCache>> = FOUND.lock().unwrap_or_else(|error| error.into_inner());
+    use_it(found.get_or_insert_with(|| IconCache::load(&icon_cache::default_file(), since_1970())))
+}
+
+fn since_1970() -> Duration {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+}
+
+fn without_icon(names: &BTreeMap<String, String>, found: &IconCache) -> BTreeMap<String, String> {
     names
         .iter()
-        .filter(|(id, _)| is_missing(id))
+        .filter(|(id, _)| found.get(id).is_none())
         .map(|(id, name)| (id.clone(), name.clone()))
         .collect()
 }
 
 /// The icons of the apps in `names`.
-fn only(names: &BTreeMap<String, String>, icons: &Icons) -> Icons {
+fn only(names: &BTreeMap<String, String>, found: &IconCache) -> Icons {
     names
         .keys()
-        .map(|id| id.to_lowercase())
-        .filter_map(|id| icons.get(&id).map(|icon| (id, icon.clone())))
+        .filter_map(|id| found.get(id).map(|icon| (id.to_lowercase(), icon.clone())))
         .collect()
 }
 
@@ -82,7 +110,9 @@ mod tests {
 
     #[test]
     fn only_apps_without_a_known_icon_are_looked_up() {
-        let known = by_lowercase_id(r#"{"7zip.7zip":"AAA","Other.App":"BBB"}"#).unwrap();
+        let mut known = IconCache::default();
+        known.add("7zip.7zip", "AAA".into(), Duration::ZERO);
+        known.add("Other.App", "BBB".into(), Duration::ZERO);
         let wanted = names(&["7zip.7zip", "Zoom.Zoom"]);
         assert_eq!(without_icon(&wanted, &known), names(&["Zoom.Zoom"]));
         assert_eq!(only(&wanted, &known).len(), 1);

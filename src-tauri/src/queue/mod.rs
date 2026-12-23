@@ -19,7 +19,7 @@ use tauri_specta::Event;
 use crate::sample::{self, Sample};
 use crate::shortcuts::{Before, Shortcuts};
 use crate::winget::{self, Action, Outcome, Package};
-use crate::{debug, elevated};
+use crate::{debug, elevated, icons};
 use admin::Admin;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -220,6 +220,9 @@ impl Queue {
                     .then(|| Before::look(app, next.shortcuts))
                     .flatten();
                 let outcome = run_one(&next, &mut admin);
+                if outcome.success {
+                    icons::forget(&next.pkg.id);
+                }
                 if let (true, Some(before)) = (outcome.success, before) {
                     shared_shortcuts.extend(before.remove_new());
                 }

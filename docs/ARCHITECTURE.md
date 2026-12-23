@@ -43,7 +43,8 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `shortcuts.rs`           | Installs without a desktop shortcut or Start menu entry: finds the new ones and removes them.                         |
 | `installer/hooks.nsh`    | (`src-tauri/installer/`) WinOrchard's own installer: the shortcut choices on its last page.                           |
 | `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                                            |
-| `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu; kept while the app runs.                     |
+| `icon_cache.rs`          | Keeps found icons on disk, and says when one is looked up again.                                                      |
+| `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu.                                              |
 | `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely.                   |
 | `topgrade/mod.rs`        | The System tab's work: find Topgrade, dry-run it, preview or run only the steps it offered.                           |
 | `topgrade/steps.rs`      | Reads Topgrade's help and dry-run summary into steps and their state.                                                 |

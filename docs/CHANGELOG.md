@@ -19,6 +19,7 @@ WinOrchard updates, installs and looks after your Windows apps in one window, on
 
 ### 🛠 Improved
 
+- **Faster start.** App logos show at once, and checking for updates takes less time.
 - **More app logos, and sharper ones.** Apps that showed a letter now get their logo from the Start menu.
 - **Tidier Settings,** with the project, its version and its links on top.
 

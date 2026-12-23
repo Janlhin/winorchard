@@ -17,6 +17,14 @@ const PRELUDE: &str = "$ErrorActionPreference='Stop';\
     [Console]::OutputEncoding=[Text.Encoding]::UTF8;\
     Import-Module Microsoft.WinGet.Client;";
 
+/// Asking an app whether it has an update is the slow part. winget knows no newer version of an app without a source
+/// (more than half of a typical PC's list), so those aren't asked.
+const LIST_INSTALLED: &str = "@(Get-WinGetPackage | ForEach-Object {\
+    $s=[string]$_.Source;\
+    $a=if($s -and $_.IsUpdateAvailable){[string]($_.AvailableVersions | Select-Object -First 1)}else{$null};\
+    [pscustomobject]@{Name=$_.Name;Id=$_.Id;Version=[string]$_.InstalledVersion;Available=$a;Source=$s}\
+    }) | ConvertTo-Json -Depth 3 -Compress";
+
 /// The most search results winget is asked for.
 const MAX_SEARCH_RESULTS: u32 = 50;
 
@@ -60,12 +68,7 @@ struct Row {
 /// Installed apps that have a newer version, sorted by name. The same winget call lists every installed app, which is
 /// kept too (`cache::installed_file`) so Discover can say which search results are already installed.
 pub fn list_updates() -> Result<Vec<Package>, String> {
-    let script = format!(
-        "{PRELUDE}@(Get-WinGetPackage | ForEach-Object {{\
-         $a=if($_.IsUpdateAvailable){{[string]($_.AvailableVersions | Select-Object -First 1)}}else{{$null}};\
-         [pscustomobject]@{{Name=$_.Name;Id=$_.Id;Version=[string]$_.InstalledVersion;Available=$a;Source=[string]$_.Source}}\
-         }}) | ConvertTo-Json -Depth 3 -Compress"
-    );
+    let script = format!("{PRELUDE}{LIST_INSTALLED}");
     let installed = debug::timed(
         "winget installed apps",
         || powershell::run(&script, &[]).and_then(|json| parse_rows(&json)),
@@ -214,6 +217,29 @@ mod tests {
         let updates = only_updates(&parse_rows(json).unwrap());
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].name, "Blender");
+    }
+
+    /// Runs the real script on made-up apps, in place of the ones winget would list.
+    #[cfg(windows)]
+    #[test]
+    fn the_list_has_every_app_but_only_asks_those_with_a_source_for_updates() {
+        let apps = "$script:asked=@();\
+            function New-App($id,$source,$newer){\
+                [pscustomobject]@{Name=$id;Id=$id;InstalledVersion='1.0';Source=$source;AvailableVersions=@($newer,'1.0')} |\
+                Add-Member ScriptProperty IsUpdateAvailable {$script:asked+=$this.Id;$this.AvailableVersions[0] -ne '1.0'} -PassThru};\
+            function Get-WinGetPackage{New-App 'Old' 'winget' '2.0';New-App 'Current' 'winget' '1.0';New-App 'Local' $null '2.0'};";
+        let asked = "if(($script:asked -join ',') -ne 'Old,Current'){throw \"asked: $script:asked\"}";
+        let json = powershell::run(&format!("{apps}{LIST_INSTALLED};{asked}"), &[]).unwrap();
+        let available: Vec<_> = parse_rows(&json)
+            .unwrap()
+            .into_iter()
+            .map(|app| (app.name, app.available))
+            .collect();
+        let expected = [("Current", None), ("Local", None), ("Old", Some("2.0"))];
+        assert_eq!(
+            available,
+            expected.map(|(name, newer)| (name.into(), newer.map(Into::into)))
+        );
     }
 
     #[test]
