@@ -27,7 +27,10 @@ fn previous_log(file: &Path) -> PathBuf {
 }
 
 pub fn log(line: &str) {
-    write(&log_file(), line);
+    // Tests would write into the log of the WinOrchard installed on the same PC.
+    if !cfg!(test) {
+        write(&log_file(), line);
+    }
     if cfg!(debug_assertions) {
         eprintln!("{line}");
     }
