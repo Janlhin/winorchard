@@ -18,8 +18,8 @@ use tauri_specta::Event;
 
 use crate::sample::{self, Sample};
 use crate::shortcuts::{Before, Shortcuts};
-use crate::winget::{self, Action, Outcome, Package, cache};
-use crate::{debug, elevated, icons};
+use crate::winget::{self, Action, Outcome, Package, cache, errors};
+use crate::{debug, elevated, icons, in_use};
 use admin::Admin;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -295,12 +295,22 @@ impl Queue {
 
 fn run_one(item: &QueueItem, admin: &mut Admin) -> Outcome {
     let normal_way = || winget::run_action(item.action, &item.pkg.id, &item.pkg.source);
-    let outcome = admin.update(item).unwrap_or_else(normal_way);
+    let mut outcome = admin.update(item).unwrap_or_else(normal_way);
     if outcome.success {
         remember(item);
         icons::forget(&item.pkg.id);
+    } else if errors::may_be_in_use(outcome.code.as_deref()) {
+        name_what_uses_it(&item.pkg, &mut outcome);
     }
     outcome
+}
+
+fn name_what_uses_it(pkg: &Package, outcome: &mut Outcome) {
+    let programs = in_use::programs_using(&pkg.name);
+    if !programs.is_empty() {
+        outcome.message = errors::blame(&outcome.message, &programs);
+        debug::problem(&format!("{} is in use by {}", pkg.id, programs.join(", ")));
+    }
 }
 
 /// Keeps the saved lists right until winget is asked again, which takes a while and can fail.

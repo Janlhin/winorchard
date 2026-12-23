@@ -26,3 +26,15 @@ test("the installer's own exit code stays behind a translated message", () => {
   );
   setLanguage('en');
 });
+
+test('the programs to close are named in both languages', () => {
+  const message =
+    'The installer failed, and this app is in use by Chat, Notes. Close Chat, Notes and try again. (0x8A150006, exit code 6)';
+  assert.equal(diagnosticText(message), message);
+  setLanguage('zh-CN');
+  assert.match(
+    diagnosticText(message),
+    /^[\u3400-\u9fff].* Chat, Notes .* Chat, Notes .*[\u3400-\u9fff]。 \(0x8A150006, exit code 6\)$/,
+  );
+  setLanguage('en');
+});
