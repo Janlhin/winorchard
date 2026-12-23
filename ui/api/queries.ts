@@ -5,13 +5,9 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { commands } from '../bindings';
 import { api, type Package } from './client';
+import { QUERY_DEFAULTS } from './queryDefaults';
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    // winget is slow and the list only changes when something is installed: refresh on demand, not on focus.
-    queries: { refetchOnWindowFocus: false, retry: false, staleTime: Infinity },
-  },
-});
+export const queryClient = new QueryClient({ defaultOptions: QUERY_DEFAULTS });
 
 const keys = {
   updates: ['updates'] as const,
