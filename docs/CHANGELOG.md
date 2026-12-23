@@ -27,3 +27,5 @@ WinOrchard updates, installs and looks after your Windows apps in one window, on
 
 - **An app's progress stays** when you look at another app or tab while it updates.
 - **Nothing jumps sideways** when Settings opens.
+- **Losing the connection no longer stops the app.** "Check again" and the System tab did nothing until it was back.
+- **The right reason when an update fails.** "The app is in use" also showed for other problems. The installer's own exit code is there too.
