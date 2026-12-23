@@ -33,7 +33,7 @@ const TEXT = {
     return t('This app updates itself? Stop listing it');
   },
   get selfUpdatingHint() {
-    return t('Hides this app from Updates; it updates through its own updater. You can undo this in Settings.');
+    return t('Hides this app from Updates. Undo it in Settings.');
   },
   get details() {
     return t('Details');

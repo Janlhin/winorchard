@@ -18,10 +18,10 @@ const TEXT = {
     return t('Getting the release notes…');
   },
   get failed() {
-    return t("Couldn't get the release notes. Check your connection and try again.");
+    return t("Couldn't get the release notes. Check your connection.");
   },
   get none() {
-    return t('This version has no release notes.');
+    return t('No release notes.');
   },
   get retry() {
     return t('Try again');

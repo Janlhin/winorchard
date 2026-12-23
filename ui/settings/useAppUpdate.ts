@@ -5,9 +5,11 @@
  */
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { looksSame, type DownloadSize } from './downloadSize';
 
 const CHECK_TIMEOUT_MS = 30_000;
 const DOWNLOAD_TIMEOUT_MS = 300_000;
+const NOTHING_YET: DownloadSize = { received: 0, total: 0 };
 
 export type AppUpdateStatus =
   'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'error';
@@ -18,7 +20,7 @@ export function useAppUpdate(busy: boolean) {
   const update = useRef<Update | null>(null);
   const canceled = useRef(false);
   const [version, setVersion] = useState('');
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(NOTHING_YET);
   const [status, setStatus] = useState<AppUpdateStatus>('idle');
   const active = status === 'downloading' || status === 'downloaded' || status === 'installing';
 
@@ -39,7 +41,7 @@ export function useAppUpdate(busy: boolean) {
   async function start() {
     if (!update.current || active) return;
     canceled.current = false;
-    setProgress(0);
+    setProgress(NOTHING_YET);
     setStatus('downloading');
     try {
       await download(update.current, setProgress);
@@ -65,15 +67,18 @@ export function useAppUpdate(busy: boolean) {
   return { enabled, status, version, progress, active, find, start, cancel };
 }
 
-/** Reports whole percents, so the window is drawn at most 100 times. */
-async function download(update: Update, onPercent: (percent: number) => void): Promise<void> {
+async function download(update: Update, onProgress: (size: DownloadSize) => void): Promise<void> {
+  let shown = NOTHING_YET;
   let total = 0;
   let received = 0;
   await update.download(
     (event) => {
       if (event.event === 'Started') total = event.data.contentLength ?? 0;
       if (event.event === 'Progress') received += event.data.chunkLength;
-      if (total > 0) onPercent(Math.floor((received / total) * 100));
+      const size = { received, total };
+      if (looksSame(shown, size)) return;
+      shown = size;
+      onProgress(size);
     },
     { timeout: DOWNLOAD_TIMEOUT_MS },
   );

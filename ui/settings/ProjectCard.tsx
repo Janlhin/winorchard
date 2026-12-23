@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { GitHubMark } from '../components/GitHubMark';
 import { t } from '../i18n/language';
 import { REPOSITORY, REPOSITORY_URL } from '../project';
+import { downloadText } from './downloadSize';
 import type { useAppUpdate } from './useAppUpdate';
 
 const TEXT = {
@@ -59,7 +60,7 @@ export function ProjectCard({ version, appUpdate, onShowNotes }: Props) {
         >
           {appUpdate.version ? TEXT.updateNow : TEXT.check}
         </Button>
-        <p role="status" class="text-xs text-muted">
+        <p role="status" class="text-xs text-muted tabular-nums">
           {status}
         </p>
       </div>
@@ -84,7 +85,7 @@ function Link({ label, onClick, children }: { label?: string; onClick: () => voi
 function updateStatus({ enabled, status, version, progress }: AppUpdate): string {
   if (!enabled) return t('Only released versions update themselves.');
   if (status === 'checking') return t('Checking…');
-  if (status === 'downloading') return t('Downloading… {0}%', progress);
+  if (status === 'downloading') return downloadText(progress);
   if (status === 'downloaded') return t('Restarts when the updates finish');
   if (status === 'installing') return t('Restarting…');
   if (status === 'error') return t('That did not work. Try again.');

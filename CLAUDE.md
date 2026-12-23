@@ -78,6 +78,11 @@ linked label, or `aria-label`). Also:
   components.
 - **Use the shared building blocks** in `ui/components/` instead of one-off controls. A new screen should look like it
   was always part of the app.
+- **No redundant words.** Every text the app shows (labels, descriptions, messages, tooltips, in every language) says
+  something its title, control or surroundings don't already say; a setting that explains itself has no description. Use
+  the shortest plain wording that keeps the meaning, the same words for the same thing, and an existing text before a new
+  one. Keep what people need to decide or recover: what happens, why it failed, what to do next. Check this on every
+  text you add or change.
 - The app should feel at home on Windows 11: its spacing, fonts, accent color and control shapes.
 
 ## 6. Tests

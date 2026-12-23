@@ -31,7 +31,7 @@ const TEXT = {
     return t('Stop after this one');
   },
   get stopHint() {
-    return t('Finishes the app that is running now and removes the rest from the queue.');
+    return t('Finishes the current app and removes the rest.');
   },
   retryAll: (n: number) => t('Retry failed ({0})', n),
   get retry() {
