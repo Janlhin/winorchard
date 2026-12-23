@@ -1,16 +1,25 @@
 //! Turns winget's status names and error codes into something a person can act on.
-//! The code itself is kept at the end of the message, so it can still be searched for.
+//! The code itself is kept at the end of the message, so it can still be searched for. What a code means:
+//! `winget error <code>`.
 
-/// A short explanation, with winget's code after it.
-pub fn explain(status: &str, code: Option<&str>, detail: Option<&str>) -> String {
+/// The installer doesn't run with administrator rights.
+const REFUSES_ADMINISTRATOR: &str = "0x8A150056";
+
+pub fn refuses_administrator(code: Option<&str>) -> bool {
+    code.is_some_and(|code| code.eq_ignore_ascii_case(REFUSES_ADMINISTRATOR))
+}
+
+/// A short explanation, with winget's code after it, and the installer's own exit code (`exit`) if it had one.
+pub fn explain(status: &str, code: Option<&str>, exit: Option<u32>, detail: Option<&str>) -> String {
     let code = code.filter(|c| !c.is_empty() && *c != "0x00000000");
     let text = code
         .and_then(explain_code)
         .map(str::to_string)
         .unwrap_or_else(|| explain_status(status, detail));
-    match code {
-        Some(code) => format!("{text} ({code})"),
-        None => text,
+    match (code, exit.filter(|exit| *exit != 0)) {
+        (Some(code), Some(exit)) => format!("{text} ({code}, exit code {exit})"),
+        (Some(code), None) => format!("{text} ({code})"),
+        (None, _) => text,
     }
 }
 
@@ -27,8 +36,14 @@ fn explain_code(code: &str) -> Option<&'static str> {
         }
         "0X80190194" => "winget's download link is out of date (404). Try again in a day or two.",
         "0X8A150011" => "The downloaded installer didn't match winget's record, so it wasn't run. Try again later.",
-        "0X8A150056" | "0X8A15010B" | "0X80073CF3" | "0X80073D02" => "The app is in use. Close it and try again.",
-        "0X800704C7" => "The installer was cancelled.",
+        "0X8A150101" | "0X8A150103" | "0X8A150111" | "0X80073D02" => "The app is in use. Close it and try again.",
+        "0X8A150102" => "Another installation is running. Try again when it has finished.",
+        "0X8A150105" => "The drive is full. Make space and try again.",
+        "0X8A150109" | "0X8A15010B" => "Restart Windows to finish.",
+        "0X8A15010A" => "Restart Windows, then try again.",
+        "0X8A150056" => "This app can't be installed as administrator. Open WinOrchard normally and try again.",
+        "0X80073CF3" => "Another version of the app, or a part it needs, is in the way.",
+        "0X8A15010C" | "0X800704C7" => "The installer was cancelled.",
         "0X80070005" => "The installer needs administrator rights.",
         _ => return None,
     };
@@ -60,7 +75,7 @@ mod tests {
 
     #[test]
     fn a_known_code_wins_over_the_status_and_is_kept_in_brackets() {
-        let message = explain("DownloadError", Some("0x80072EFD"), None);
+        let message = explain("DownloadError", Some("0x80072EFD"), None, None);
         assert!(message.starts_with("Couldn't connect"));
         assert!(message.ends_with("(0x80072EFD)"));
     }
@@ -68,22 +83,60 @@ mod tests {
     #[test]
     fn an_unknown_code_falls_back_to_the_status() {
         assert_eq!(
-            explain("InstallError", Some("0x12345678"), None),
+            explain("InstallError", Some("0x12345678"), None, None),
             "The installer reported an error. (0x12345678)"
+        );
+    }
+
+    /// What `winget error <code>` says about each of them.
+    #[test]
+    fn each_code_is_explained_as_winget_means_it() {
+        let text = |code| explain("InstallError", Some(code), None, None);
+        for in_use in ["0x8A150101", "0x8A150103", "0x8A150111", "0x80073D02"] {
+            assert!(text(in_use).starts_with("The app is in use."), "{}", text(in_use));
+        }
+        for restart in ["0x8A150109", "0x8A15010B"] {
+            assert!(
+                text(restart).starts_with("Restart Windows to finish."),
+                "{}",
+                text(restart)
+            );
+        }
+        assert!(text("0x8A15010A").starts_with("Restart Windows, then try again."));
+        assert!(text("0x8A150102").starts_with("Another installation is running."));
+        assert!(text("0x8A150105").starts_with("The drive is full."));
+        assert!(text("0x8A15010C").starts_with("The installer was cancelled."));
+        for not_in_use in ["0x8A150056", "0x80073CF3"] {
+            assert!(!text(not_in_use).contains("in use"), "{}", text(not_in_use));
+        }
+    }
+
+    #[test]
+    fn the_installers_own_exit_code_is_kept() {
+        assert_eq!(
+            explain("InstallError", Some("0x8A150049"), Some(1603), None),
+            "The installer reported an error. (0x8A150049, exit code 1603)"
+        );
+        assert_eq!(
+            explain("InstallError", Some("0x8A150049"), Some(0), None),
+            "The installer reported an error. (0x8A150049)"
         );
     }
 
     #[test]
     fn a_zero_code_is_not_shown() {
         assert_eq!(
-            explain("CatalogError", Some("0x00000000"), None),
+            explain("CatalogError", Some("0x00000000"), None, None),
             "winget couldn't read this app's catalog entry."
         );
     }
 
     #[test]
     fn an_unknown_status_uses_wingets_own_detail() {
-        assert_eq!(explain("Weird", None, Some(" Something broke ")), "Something broke");
-        assert_eq!(explain("Weird", None, None), "winget reported: Weird");
+        assert_eq!(
+            explain("Weird", None, None, Some(" Something broke ")),
+            "Something broke"
+        );
+        assert_eq!(explain("Weird", None, None, None), "winget reported: Weird");
     }
 }

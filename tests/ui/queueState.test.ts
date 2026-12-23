@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { QueueItem, QueueView } from '../../ui/bindings.ts';
-import { describe, EMPTY_QUEUE, endedWell, findItem, newer, queueNeedsAttention } from '../../ui/queue/queueState.ts';
+import {
+  canAdd,
+  describe,
+  EMPTY_QUEUE,
+  endedWell,
+  findItem,
+  newer,
+  queueNeedsAttention,
+  updatedAndGone,
+} from '../../ui/queue/queueState.ts';
 
 function item(name: string, state: QueueItem['state'], action: QueueItem['action'] = 'update'): QueueItem {
   const pkg = { name, id: `Example.${name}`, version: '1', available: '2', source: 'winget' };
@@ -51,6 +60,22 @@ test('an app is found whatever the case of its id, but only in its own source', 
   const view = queue(true, item('Git', 'running'));
   assert.equal(findItem(view, { id: 'example.git', source: 'winget' })?.state, 'running');
   assert.equal(findItem(view, { id: 'Example.Git', source: 'msstore' }), undefined);
+});
+
+test('only an app that is not in the queue, or failed there, can be added', () => {
+  assert.equal(canAdd(undefined), true);
+  assert.equal(canAdd(item('Git', 'failed')), true);
+  for (const state of ['waiting', 'running', 'done', 'restart'] as const) {
+    assert.equal(canAdd(item('Git', state)), false, state);
+  }
+});
+
+test('updated apps that leave the queue are found, so they are not offered again', () => {
+  const before = queue(false, item('Git', 'done'), item('OBS', 'failed'), item('VLC', 'done', 'install'));
+  const names = (now: QueueView) => updatedAndGone(before, now).map((pkg) => pkg.name);
+  assert.deepEqual(names(EMPTY_QUEUE), ['Git']);
+  assert.deepEqual(names(before), []);
+  assert.deepEqual(names(queue(true, item('Git', 'waiting'))), [], 'added again: still in the queue');
 });
 
 test('an older picture of the queue never replaces a newer one', () => {

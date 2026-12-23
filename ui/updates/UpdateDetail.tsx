@@ -56,6 +56,9 @@ const TEXT = {
   get notListed() {
     return t('Not listed');
   },
+  get failed() {
+    return t("Couldn't load the details. Select the app again to retry.");
+  },
   get empty() {
     return t("Select an app to see what's new, or update everything at once.");
   },
@@ -111,15 +114,15 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
       </div>
 
       <h2 class="mt-8 mb-2 font-semibold">{TEXT.details}</h2>
-      <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} />
+      <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} failed={details.isError} />
     </article>
   );
 }
 
-type CardProps = { pkg: Package; details: Details | null | undefined; loading: boolean };
+type CardProps = { pkg: Package; details: Details | null | undefined; loading: boolean; failed: boolean };
 
 /** While the catalog entry loads, each value is a placeholder bar and one status line says so, not "Loading…" thrice. */
-export function DetailsCard({ pkg, details, loading }: CardProps) {
+export function DetailsCard({ pkg, details, loading, failed }: CardProps) {
   const missing = loading ? <Placeholder /> : TEXT.notListed;
   return (
     <section class="rounded-card border border-line bg-card p-4" aria-busy={loading}>
@@ -128,17 +131,26 @@ export function DetailsCard({ pkg, details, loading }: CardProps) {
           {TEXT.loading}
         </p>
       )}
+      {failed && (
+        <p class="mb-4 text-caution" role="status">
+          {TEXT.failed}
+        </p>
+      )}
       {details?.description && (
         <p class="motion-rise mb-4 wrap-break-word text-muted select-text">{details.description}</p>
       )}
       <dl class="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
-        <Row label={TEXT.publisher}>{details?.publisher ?? <Faint>{missing}</Faint>}</Row>
-        <Row label={TEXT.website}>
-          <Link url={details?.website}>{missing}</Link>
-        </Row>
-        <Row label={TEXT.releaseNotes}>
-          <Link url={details?.releaseNotes}>{missing}</Link>
-        </Row>
+        {!failed && (
+          <>
+            <Row label={TEXT.publisher}>{details?.publisher ?? <Faint>{missing}</Faint>}</Row>
+            <Row label={TEXT.website}>
+              <Link url={details?.website}>{missing}</Link>
+            </Row>
+            <Row label={TEXT.releaseNotes}>
+              <Link url={details?.releaseNotes}>{missing}</Link>
+            </Row>
+          </>
+        )}
         <Row label={TEXT.wingetId}>
           <span class="font-mono text-[13px] font-semibold select-text">{pkg.id}</span>
         </Row>

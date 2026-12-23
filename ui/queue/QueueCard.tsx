@@ -3,6 +3,7 @@
  * them. It goes by itself when all went well; a failure or a needed restart stays until it is closed. What it says is
  * worked out in `queueState.ts`.
  */
+import { useIsMutating } from '@tanstack/react-query';
 import { useEffect } from 'preact/hooks';
 import { useInstalledIcons } from '../api/queries';
 import type { QueueItem, QueueView } from '../bindings';
@@ -132,12 +133,18 @@ function Header({ queue }: { queue: QueueView }) {
   );
 }
 
+/** Topgrade runs installers too, so nothing new starts beside it. */
+function useTopgradeRuns(): boolean {
+  return useIsMutating() > 0;
+}
+
 function List({ queue }: { queue: QueueView }) {
   const { stop, retry } = useQueue();
   const icons = useInstalledIcons(queue.items.map((item) => item.pkg)).data;
   const failed = withState(queue, 'failed');
   const canStop = queue.running && withState(queue, 'waiting').length > 0;
   const canRetryAll = !queue.running && failed.length > 1;
+  const blocked = useTopgradeRuns();
   return (
     <>
       {queue.running && queue.adminDeclined && <p class="px-4 pb-2 text-xs text-caution">{TEXT.declined}</p>}
@@ -153,7 +160,11 @@ function List({ queue }: { queue: QueueView }) {
               {TEXT.stop}
             </Button>
           )}
-          {canRetryAll && <Button onClick={() => retry(failed)}>{TEXT.retryAll(failed.length)}</Button>}
+          {canRetryAll && (
+            <Button disabled={blocked} onClick={() => retry(failed)}>
+              {TEXT.retryAll(failed.length)}
+            </Button>
+          )}
         </footer>
       )}
     </>
@@ -162,6 +173,7 @@ function List({ queue }: { queue: QueueView }) {
 
 function Row({ item, icon }: { item: QueueItem; icon?: string }) {
   const { remove, retry } = useQueue();
+  const blocked = useTopgradeRuns();
   const { pkg, state } = item;
   return (
     <li class="flex items-center gap-3 py-2 pr-2 pl-4">
@@ -183,7 +195,7 @@ function Row({ item, icon }: { item: QueueItem; icon?: string }) {
         </Button>
       )}
       {state === 'failed' && (
-        <Button variant="link" onClick={() => retry([item])}>
+        <Button variant="link" disabled={blocked} onClick={() => retry([item])}>
           {TEXT.retry}
         </Button>
       )}

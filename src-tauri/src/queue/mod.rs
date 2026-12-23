@@ -18,7 +18,7 @@ use tauri_specta::Event;
 
 use crate::sample::{self, Sample};
 use crate::shortcuts::{Before, Shortcuts};
-use crate::winget::{self, Action, Outcome, Package};
+use crate::winget::{self, Action, Outcome, Package, cache};
 use crate::{debug, elevated, icons};
 use admin::Admin;
 
@@ -170,6 +170,10 @@ impl Queue {
         self.lock().clone()
     }
 
+    pub fn is_running(&self) -> bool {
+        self.lock().running
+    }
+
     pub fn add(
         self: &Arc<Self>,
         app: &AppHandle,
@@ -218,9 +222,6 @@ impl Queue {
             } else {
                 let before = Before::look(app, next.action, next.shortcuts);
                 let outcome = run_one(&next, &mut admin);
-                if outcome.success {
-                    icons::forget(&next.pkg.id);
-                }
                 if let (true, Some(before)) = (outcome.success, before) {
                     shared_shortcuts.extend(before.remove_new());
                 }
@@ -293,14 +294,22 @@ impl Queue {
 }
 
 fn run_one(item: &QueueItem, admin: &mut Admin) -> Outcome {
-    if let Some(outcome) = admin.update(item) {
-        return outcome;
-    }
-    let outcome = winget::run_action(item.action, &item.pkg.id, &item.pkg.source);
-    if outcome.success && item.action == Action::Install {
-        winget::cache::remember_installed(&winget::cache::installed_file(), &item.pkg);
+    let normal_way = || winget::run_action(item.action, &item.pkg.id, &item.pkg.source);
+    let outcome = admin.update(item).unwrap_or_else(normal_way);
+    if outcome.success {
+        remember(item);
+        icons::forget(&item.pkg.id);
     }
     outcome
+}
+
+/// Keeps the saved lists right until winget is asked again, which takes a while and can fail.
+fn remember(item: &QueueItem) {
+    let (updates, installed) = (cache::default_file(), cache::installed_file());
+    match item.action {
+        Action::Update => cache::remember_updated(&updates, &installed, &item.pkg),
+        Action::Install => cache::remember_installed(&installed, &item.pkg),
+    }
 }
 
 #[cfg(test)]

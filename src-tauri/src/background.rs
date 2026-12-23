@@ -7,7 +7,7 @@
 //! steps one by one. It is destroyed as soon as that work ends, unless it has something left to tell (a failure).
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -19,6 +19,7 @@ use tauri::{
 };
 use tauri_specta::Event;
 
+use crate::queue::Queue;
 use crate::{app_info, debug};
 
 /// Must match the window's label in `capabilities/default.json` (Tauri's default).
@@ -26,6 +27,9 @@ const MAIN_WINDOW: &str = "main";
 const TRAY_ICON: &str = "main";
 const OPEN: &str = "open";
 const QUIT: &str = "quit";
+/// The window's title bar, and how much of it has to be on a screen, in the screen's pixels.
+const TITLE_BAR: i32 = 32;
+const MIN_VISIBLE_WIDTH: i32 = 100;
 
 /// What the window is doing, as it last reported.
 #[derive(Debug, Clone, Default, Deserialize, Type)]
@@ -46,9 +50,27 @@ pub struct QuitRequested;
 /// Where the window was when it closed, so it opens in the same place.
 #[derive(Clone, Copy)]
 struct Placement {
+    /// `None` when it was only ever maximized: then it goes back to its usual place and size.
+    place: Option<Place>,
+    maximized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Place {
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
-    maximized: bool,
+}
+
+impl Placement {
+    /// `now`: where the window is, which for a maximized one is the whole screen.
+    fn next(previous: Option<Self>, now: Place, maximized: bool) -> Self {
+        let place = if maximized {
+            previous.and_then(|previous| previous.place)
+        } else {
+            Some(now)
+        };
+        Placement { place, maximized }
+    }
 }
 
 /// Tauri manages one `Background` for the whole app (see `main.rs`).
@@ -77,8 +99,28 @@ enum Fate {
 }
 
 /// Closing always closes, unless work is still going on.
-fn on_close(activity: &Activity) -> Fate {
-    if activity.working { Fate::Keep } else { Fate::Destroy }
+fn on_close(working: bool) -> Fate {
+    if working { Fate::Keep } else { Fate::Destroy }
+}
+
+/// The window reports its work a moment after it began, so the queue is asked too.
+fn is_working(activity: &Activity, queue_running: bool) -> bool {
+    activity.working || queue_running
+}
+
+fn queue_is_running(app: &AppHandle) -> bool {
+    app.state::<Arc<Queue>>().is_running()
+}
+
+/// Whether enough of the window's title bar is on a screen to see and move it.
+fn is_on_a_screen(place: &Place, screens: &[(PhysicalPosition<i32>, PhysicalSize<u32>)]) -> bool {
+    let (left, top) = (place.position.x, place.position.y);
+    let right = left + place.size.width as i32;
+    screens.iter().any(|(corner, size)| {
+        let width = right.min(corner.x + size.width as i32) - left.max(corner.x);
+        let height = (top + TITLE_BAR).min(corner.y + size.height as i32) - top.max(corner.y);
+        width >= MIN_VISIBLE_WIDTH && height >= TITLE_BAR / 2
+    })
 }
 
 /// An open window is the user's to close. One they closed during an update goes once its work ended with nothing left to read.
@@ -155,8 +197,16 @@ fn build_window(app: &AppHandle, placement: Option<Placement>) -> tauri::Result<
     let Some(placement) = placement else {
         return Ok(());
     };
-    window.set_position(placement.position)?;
-    window.set_size(placement.size)?;
+    let screens: Vec<_> = window
+        .available_monitors()?
+        .iter()
+        .map(|screen| (*screen.position(), *screen.size()))
+        .collect();
+    // The screen it was on may be gone since, such as after undocking a laptop: Windows then picks a place.
+    if let Some(place) = placement.place.filter(|place| is_on_a_screen(place, &screens)) {
+        window.set_position(place.position)?;
+        window.set_size(place.size)?;
+    }
     if placement.maximized {
         window.maximize()?;
     }
@@ -177,7 +227,8 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     };
     let background = window.state::<Background>();
     remember_placement(window, &background);
-    if on_close(&lock(&background.activity)) == Fate::Keep {
+    let working = is_working(&lock(&background.activity), queue_is_running(window.app_handle()));
+    if on_close(working) == Fate::Keep {
         api.prevent_close();
         background.closed_while_working.store(true, Ordering::SeqCst);
         let _ = window.hide();
@@ -196,15 +247,7 @@ fn remember_placement(window: &Window, background: &Background) {
         return;
     };
     let mut placement = lock(&background.placement);
-    *placement = Some(match (*placement, maximized) {
-        // A maximized window reports the whole screen: keep the size it goes back to.
-        (Some(previous), true) => Placement { maximized, ..previous },
-        _ => Placement {
-            position,
-            size,
-            maximized,
-        },
-    });
+    *placement = Some(Placement::next(*placement, Place { position, size }, maximized));
 }
 
 /// Without a window Tauri would end the app; only a real exit (which has a code) may.
@@ -219,6 +262,8 @@ pub fn report(app: &AppHandle, activity: Activity) {
     set_status(app, &activity.status);
     let background = app.state::<Background>();
     *lock(&background.activity) = activity.clone();
+    let working = is_working(&activity, queue_is_running(app));
+    let activity = Activity { working, ..activity };
 
     // Taken so a click on the icon can't show the window just as it is destroyed.
     let _opening = lock(&background.opening);
@@ -255,7 +300,8 @@ pub fn set_labels(app: &AppHandle, open: &str, quit: &str) -> tauri::Result<()> 
 
 /// Quits at once when idle. During an update the window opens and asks, so no installer is cut off by accident.
 pub fn request_quit(app: &AppHandle) {
-    if !lock(&app.state::<Background>().activity).working {
+    let reported = lock(&app.state::<Background>().activity).clone();
+    if !is_working(&reported, queue_is_running(app)) {
         quit(app);
         return;
     }
@@ -289,9 +335,50 @@ mod tests {
 
     #[test]
     fn closing_frees_the_window_unless_something_is_being_updated() {
-        assert_eq!(on_close(&activity(false, false)), Fate::Destroy);
-        assert_eq!(on_close(&activity(false, true)), Fate::Destroy);
-        assert_eq!(on_close(&activity(true, false)), Fate::Keep);
+        assert_eq!(on_close(is_working(&activity(false, false), false)), Fate::Destroy);
+        assert_eq!(on_close(is_working(&activity(false, true), false)), Fate::Destroy);
+        assert_eq!(on_close(is_working(&activity(true, false), false)), Fate::Keep);
+    }
+
+    #[test]
+    fn a_queue_the_window_has_not_reported_yet_counts_as_work() {
+        assert_eq!(on_close(is_working(&activity(false, false), true)), Fate::Keep);
+    }
+
+    fn place(x: i32, y: i32, width: u32, height: u32) -> Place {
+        Place {
+            position: PhysicalPosition::new(x, y),
+            size: PhysicalSize::new(width, height),
+        }
+    }
+
+    #[test]
+    fn a_maximized_window_does_not_take_the_screen_for_its_own_size() {
+        let (own, screen) = (place(260, 260, 1086, 713), place(-8, -8, 1920, 1079));
+        let only_maximized = Placement::next(None, screen, true);
+        assert_eq!(only_maximized.place, None);
+        assert!(only_maximized.maximized);
+        let first_its_own = Placement::next(Some(Placement::next(None, own, false)), screen, true);
+        assert_eq!(first_its_own.place, Some(own));
+    }
+
+    #[test]
+    fn a_window_only_goes_back_to_a_screen_that_is_still_there() {
+        let screen = |x, y| (PhysicalPosition::new(x, y), PhysicalSize::new(1920, 1080));
+        let window = |x, y| place(x, y, 1086, 713);
+        let (left, right) = (screen(0, 0), screen(1920, 0));
+        assert!(is_on_a_screen(&window(2400, 200), &[left, right]));
+        assert!(!is_on_a_screen(&window(2400, 200), &[left]), "its screen is gone");
+        assert!(
+            is_on_a_screen(&window(-8, -8), &[left]),
+            "a maximized window hangs over a little"
+        );
+        assert!(
+            !is_on_a_screen(&window(200, -300), &[left]),
+            "its title bar is out of reach"
+        );
+        assert!(!is_on_a_screen(&window(1900, 200), &[left]), "only its edge shows");
+        assert!(!is_on_a_screen(&window(200, 200), &[]));
     }
 
     #[test]

@@ -9,7 +9,7 @@ import { BusyBar } from '../components/Busy';
 import { Button } from '../components/Button';
 import { diagnosticText, t } from '../i18n/language';
 import { readPreferences, savedShortcuts } from '../settings/preferences';
-import { findItem } from './queueState';
+import { canAdd, findItem } from './queueState';
 import { ShortcutQuestion } from './ShortcutQuestion';
 import { useQueue } from './useQueue';
 
@@ -51,9 +51,11 @@ export function QueueAction({ pkg, action, text, label, busy, children }: Props)
   const buttons = useRef<HTMLDivElement>(null);
   const item = findItem(queue, pkg);
   const state = item?.state;
-  const working = action === 'install' ? TEXT.installing : TEXT.updating;
+  // An app that was just installed is on its Update page already.
+  const ran = item?.action ?? action;
+  const working = ran === 'install' ? TEXT.installing : TEXT.updating;
   const buttonText = state === 'waiting' ? TEXT.waiting : state === 'running' ? working : text;
-  const canStart = !state || state === 'failed';
+  const canStart = canAdd(item);
 
   function start() {
     // Microsoft Store apps are always in the Start menu and never on the desktop, so there is nothing to ask.
@@ -94,7 +96,7 @@ export function QueueAction({ pkg, action, text, label, busy, children }: Props)
         {children}
       </div>
       {state === 'running' && <BusyBar />}
-      {state === 'done' && <Result color="text-success">{action === 'install' ? TEXT.installed : TEXT.updated}</Result>}
+      {state === 'done' && <Result color="text-success">{ran === 'install' ? TEXT.installed : TEXT.updated}</Result>}
       {state === 'restart' && <Result color="text-caution">{TEXT.restart}</Result>}
       {state === 'failed' && <Result color="text-critical">{diagnosticText(item?.message ?? '')}</Result>}
     </>

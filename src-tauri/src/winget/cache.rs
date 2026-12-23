@@ -28,6 +28,21 @@ pub fn remember_installed(file: &Path, package: &Package) {
     save(file, &installed);
 }
 
+/// An app that was just updated leaves the list of updates, and its new version is the installed one.
+pub fn remember_updated(updates: &Path, installed: &Path, package: &Package) {
+    let is_it = |known: &Package| known.id.eq_ignore_ascii_case(&package.id);
+    let mut waiting = load(updates);
+    waiting.retain(|known| !is_it(known));
+    save(updates, &waiting);
+    let mut all = load(installed);
+    for known in all.iter_mut().filter(|known| is_it(known)) {
+        if let Some(version) = known.available.take() {
+            known.version = version;
+        }
+    }
+    save(installed, &all);
+}
+
 pub fn save(file: &Path, packages: &[Package]) {
     let written = fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))
         .and_then(|_| fs::write(file, serde_json::to_string(packages).unwrap_or_default()));
@@ -62,6 +77,26 @@ mod tests {
         }];
         save(&file, &list);
         assert_eq!(load(&file), list);
+    }
+
+    #[test]
+    fn an_updated_app_is_no_update_any_more() {
+        let folder = tempfile::tempdir().unwrap();
+        let (updates, installed) = (folder.path().join("updates.json"), folder.path().join("installed.json"));
+        let app = |id: &str| Package {
+            name: id.into(),
+            id: id.into(),
+            version: "1".into(),
+            available: Some("2".into()),
+            source: "winget".into(),
+        };
+        save(&updates, &[app("A.A"), app("B.B")]);
+        save(&installed, &[app("A.A"), app("B.B")]);
+        remember_updated(&updates, &installed, &app("a.a"));
+        assert_eq!(load(&updates), [app("B.B")]);
+        let known = load(&installed);
+        assert_eq!((known[0].version.as_str(), &known[0].available), ("2", &None));
+        assert_eq!(known[1], app("B.B"));
     }
 
     #[test]

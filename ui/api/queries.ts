@@ -5,13 +5,9 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { commands } from '../bindings';
 import { api, type Package } from './client';
+import { QUERY_DEFAULTS } from './queryDefaults';
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    // winget is slow and the list only changes when something is installed: refresh on demand, not on focus.
-    queries: { refetchOnWindowFocus: false, retry: false, staleTime: Infinity },
-  },
-});
+export const queryClient = new QueryClient({ defaultOptions: QUERY_DEFAULTS });
 
 const keys = {
   updates: ['updates'] as const,
@@ -40,9 +36,12 @@ export function useUpdates() {
   });
 }
 
-/** Publisher, links and description from the catalog; null when winget has none. Kept for the session. */
+/**
+ * Publisher, links and description from the catalog; null when winget has none. Kept for the session. winget sometimes
+ * fails while it is busy, so it's asked once more.
+ */
 export function usePackageDetails(pkg: Package) {
-  return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source) });
+  return useQuery({ queryKey: keys.details(pkg), queryFn: () => api.packageDetails(pkg.id, pkg.source), retry: 1 });
 }
 
 export function useSearchPackages(query: string) {

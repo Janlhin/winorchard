@@ -231,7 +231,7 @@ function CatalogEntry({ pkg, installed, busy, icon }: EntryProps) {
         <QueueAction pkg={pkg} action="install" text={TEXT.install} label={t('Install {0}', pkg.name)} busy={busy} />
       )}
       <h2 class="mt-8 mb-2 font-semibold">{TEXT.details}</h2>
-      <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} />
+      <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} failed={details.isError} />
     </article>
   );
 }
