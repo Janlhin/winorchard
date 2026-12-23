@@ -9,6 +9,7 @@ mod background;
 mod commands;
 mod debug;
 mod elevated;
+mod icon_cache;
 mod icons;
 mod per_user;
 mod powershell;
