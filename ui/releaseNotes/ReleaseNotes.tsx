@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { t, type Language } from '../i18n/language';
 import { releaseUrl } from '../project';
 import { parseNotes, pieces, type NoteSection, type SectionKind } from './format';
+import { scrollDistance } from './scrollKeys';
 import type { useReleaseNotes } from './useReleaseNotes';
 
 const TEXT = {
@@ -58,21 +59,33 @@ type Props = { notes: ReturnType<typeof useReleaseNotes>; language: Language };
 
 export function ReleaseNotes({ notes, language }: Props) {
   const dialog = useFocusWhileOpen();
+  const text = useRef<HTMLDivElement>(null);
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') return notes.close();
+    // Space on a button presses it.
+    if (event.key === ' ' && event.target instanceof HTMLButtonElement) return;
+    const distance = text.current && scrollDistance(event.key, event.shiftKey, text.current.clientHeight);
+    if (!distance) return;
+    event.preventDefault();
+    text.current?.scrollBy({ top: distance });
+  }
+
   return (
     <div class="motion-fade fixed inset-x-0 top-8 bottom-0 z-10 flex items-center justify-center bg-scrim p-6 backdrop-blur-behind">
-      <section
+      <div
         ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={TITLE_ID}
         tabIndex={-1}
-        onKeyDown={(event) => event.key === 'Escape' && notes.close()}
-        class="motion-rise flex max-h-full w-full max-w-140 flex-col overflow-hidden rounded-card border border-control-line bg-dialog shadow-2xl outline-none"
+        onKeyDown={onKeyDown}
+        class="motion-rise flex max-h-full w-full max-w-140 flex-col overflow-hidden rounded-card border border-control-line bg-dialog shadow-2xl"
       >
         <h1 id={TITLE_ID} class="px-6 pt-6 pb-3 text-xl font-semibold">
           {TEXT.title(notes.version)}
         </h1>
-        <div class="min-h-0 grow overflow-y-auto px-6 pb-5 select-text">
+        <div ref={text} class="scroll-fade min-h-0 grow overflow-y-auto px-6 pb-5 wrap-anywhere select-text">
           <Content notes={notes} language={language} />
         </div>
         <footer class="flex justify-end gap-2 border-t border-line bg-layer px-6 py-4">
@@ -86,7 +99,7 @@ export function ReleaseNotes({ notes, language }: Props) {
             {TEXT.close}
           </Button>
         </footer>
-      </section>
+      </div>
     </div>
   );
 }
@@ -164,7 +177,7 @@ function Line({ text }: { text: string }) {
 
 /** Puts the keyboard in the dialog, and back where it was afterwards. App.tsx makes the page behind it inert. */
 function useFocusWhileOpen() {
-  const dialog = useRef<HTMLElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement;
     dialog.current?.focus();

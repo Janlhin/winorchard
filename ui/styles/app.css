@@ -76,8 +76,55 @@ body {
 }
 
 /* Scrollbars like WinUI's: thin, no track, no arrows. */
+/* A dialog takes the focus so keys work in it, but it isn't a control: no ring around all of it. */
+[role='dialog']:focus-visible {
+  outline: none;
+}
+
+/*
+ * Long text fades out where it goes on, at the top, the bottom or both, so a cut-off line reads as "there is more".
+ * The scroll position drives it, without scripts; text that fits doesn't scroll, so nothing fades.
+ */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--fade-top),
+    black calc(100% - var(--fade-bottom)),
+    transparent
+  );
+  animation:
+    fade-top linear both,
+    fade-bottom linear both;
+  animation-timeline: scroll(self);
+  animation-range:
+    0 32px,
+    calc(100% - 32px) 100%;
+}
+@keyframes fade-top {
+  to {
+    --fade-top: 32px;
+  }
+}
+@keyframes fade-bottom {
+  from {
+    --fade-bottom: 32px;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-thumb {
   background: rgb(255 255 255 / 0.3);
