@@ -9,6 +9,16 @@ pub fn refuses_administrator(code: Option<&str>) -> bool {
     code.is_some_and(|code| code.eq_ignore_ascii_case(REFUSES_ADMINISTRATOR))
 }
 
+/// The app is installed, and Windows has to restart to finish. winget calls the second of these a failure.
+pub fn finishes_with_restart(code: Option<&str>, exit: Option<u32>) -> bool {
+    /// Windows Installer's "restart needed" and "restart started", which other installers use too.
+    const RESTART_EXITS: [u32; 2] = [3010, 1641];
+    /// winget's own codes for the same two.
+    const RESTART_CODES: [&str; 2] = ["0x8A150109", "0x8A15010B"];
+    exit.is_some_and(|exit| RESTART_EXITS.contains(&exit))
+        || code.is_some_and(|code| RESTART_CODES.iter().any(|known| known.eq_ignore_ascii_case(code)))
+}
+
 /// The installer failed in a way that open files may explain: its own error, or winget's "in use".
 pub fn may_be_in_use(code: Option<&str>) -> bool {
     const CODES: &[&str] = &[

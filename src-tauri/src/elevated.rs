@@ -25,7 +25,7 @@ use windows_sys::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, 
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
 use crate::pipe::{Line, Listener};
-use crate::winget::{Outcome, Package, errors};
+use crate::winget::{self, Outcome, Package};
 use crate::{debug, powershell};
 
 /// Windows' "the user said No" error from the UAC prompt.
@@ -187,26 +187,10 @@ fn read_answer(text: &str) -> Outcome {
     let Ok(raw) = serde_json::from_str::<RawResult>(text) else {
         return failure("The administrator helper gave an answer WinOrchard couldn't read.".into());
     };
-    let code = raw.code.filter(|c| !c.is_empty());
-    if raw.status == "Ok" {
-        return Outcome {
-            success: true,
-            message: String::new(),
-            restart_needed: raw.reboot,
-            code: None,
-        };
+    if raw.status == "Refused" {
+        return failure(raw.message.unwrap_or_default());
     }
-    let message = if raw.status == "Refused" {
-        raw.message.unwrap_or_default()
-    } else {
-        errors::explain(&raw.status, code.as_deref(), raw.exit, raw.message.as_deref())
-    };
-    Outcome {
-        success: false,
-        message,
-        restart_needed: raw.reboot,
-        code,
-    }
+    winget::outcome(&raw.status, raw.reboot, raw.code, raw.exit, raw.message.as_deref())
 }
 
 fn failure(message: String) -> Outcome {
@@ -392,6 +376,12 @@ mod tests {
         assert!(!failed.success && failed.message.contains("install folder"));
         let refused = read_answer(r#"{"Status":"Refused","Reboot":false,"Message":"Not in this batch","Code":""}"#);
         assert_eq!(refused.message, "Not in this batch");
+    }
+
+    #[test]
+    fn an_installer_that_asks_for_a_restart_is_done_and_needs_one() {
+        let answer = read_answer(r#"{"Status":"Ok","Reboot":false,"Message":"","Code":"","Exit":3010}"#);
+        assert!(answer.success && answer.restart_needed);
     }
 
     #[test]
