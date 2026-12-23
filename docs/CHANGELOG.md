@@ -31,4 +31,5 @@ WinOrchard updates, installs and looks after your Windows apps in one window, on
 - **Losing the connection no longer stops the app.** "Check again" and the System tab did nothing until it was back.
 - **The right reason when an update fails.** "The app is in use" also showed for other problems. The installer's own exit code is there too.
 - **An update blocked by another app names it.** "The installer reported an error" becomes "Close Discord and try again", for example.
+- **Windows' contrast themes work.** Switches showed no difference between on and off.
 - **Errors are plain text.** They could contain codes like "[31;1m".

@@ -77,7 +77,6 @@ body {
   outline-offset: 1px;
 }
 
-/* Scrollbars like WinUI's: thin, no track, no arrows. */
 /* A dialog takes the focus so keys work in it, but it isn't a control: no ring around all of it. */
 [role='dialog']:focus-visible {
   outline: none;
@@ -155,7 +154,8 @@ body {
   --color-switch-line: rgb(0 0 0 / 0.45);
   --color-text: rgb(0 0 0 / 0.896);
   --color-muted: rgb(0 0 0 / 0.62);
-  --color-faint: rgb(0 0 0 / 0.5);
+  /* Darker than WinUI's, which is too pale to read at this size */
+  --color-faint: rgb(0 0 0 / 0.56);
   --color-accent: #005fb8;
   --color-accent-hover: rgb(0 95 184 / 0.9);
   --color-on-accent: #ffffff;
@@ -165,4 +165,40 @@ body {
 }
 :root[data-theme='light'] ::-webkit-scrollbar-thumb {
   background: rgb(0 0 0 / 0.3);
+}
+
+/*
+ * Windows' contrast themes: every color is one of the theme's own. Left to itself, the web view recolors each element
+ * alone, which hid the switches' knobs and showed the see-through fills as grey. A new color needs a line here too.
+ */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme='light'] {
+    forced-color-adjust: none;
+    --color-window: Canvas;
+    --color-layer: Canvas;
+    --color-card: Canvas;
+    --color-dialog: Canvas;
+    --color-control: Canvas;
+    --color-control-hover: color-mix(in srgb, CanvasText 20%, Canvas);
+    --color-subtle-hover: color-mix(in srgb, CanvasText 20%, Canvas);
+    --color-subtle-selected: color-mix(in srgb, CanvasText 10%, Canvas);
+    --color-line: CanvasText;
+    --color-control-line: CanvasText;
+    --color-switch-line: CanvasText;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --color-text: CanvasText;
+    --color-muted: CanvasText;
+    --color-faint: CanvasText;
+    --color-accent: Highlight;
+    --color-accent-hover: Highlight;
+    --color-on-accent: HighlightText;
+    --color-success: CanvasText;
+    --color-caution: CanvasText;
+    --color-critical: CanvasText;
+    --color-close-hover: color-mix(in srgb, CanvasText 20%, Canvas);
+  }
+  body {
+    background: Canvas;
+  }
 }
