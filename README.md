@@ -53,11 +53,19 @@ an app that updates itself. When an update fails, WinOrchard says why in plain w
 Updates and installs run one after another, with their progress in the corner. Add more at any time, remove waiting
 ones and retry failed ones. Close the window and they carry on in the notification area.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
+  <img src="docs/images/queue-light.png" alt="The queue in the corner: two apps updated, one updating, two waiting">
+</picture>
+
 ### Discover
 
 Search the winget catalog and install with one click. Apps you already have say so, and offer newer versions.
 
-![The Discover tab: search results, with an installed app offering a newer version](docs/images/discover-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/discover-dark.png">
+  <img src="docs/images/discover-light.png" alt="The Discover tab: search results, with an installed app offering a newer version">
+</picture>
 
 ### System
 
@@ -65,11 +73,29 @@ Update your other tools (Scoop, npm, pip, Rust, .NET, WSL and more) through
 [Topgrade](https://github.com/topgrade-rs/topgrade), which WinOrchard can install for you. See what each tool runs before
 it runs.
 
-![The System tab: Topgrade's tools with switches; one that failed its check is off](docs/images/system-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/system-dark.png">
+  <img src="docs/images/system-light.png" alt="The System tab: Topgrade's tools with switches, and the commands the selected one runs">
+</picture>
+
+### Settings
+
+Choose how updates are checked, whether new apps may add desktop shortcuts and Start menu entries, and a light or dark
+theme.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" alt="Settings: switches for updates and for the shortcuts of new apps">
+</picture>
 
 ### Languages
 
 English and Simplified Chinese.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chinese-dark.png">
+  <img src="docs/images/chinese-light.png" alt="The Updates tab in Simplified Chinese">
+</picture>
 
 ## Get started
 
