@@ -66,6 +66,9 @@ The updater only accepts files signed with WinOrchard's own key, which never goe
 This is not a Windows code signature. Without one, SmartScreen warns when someone runs the downloaded installer; updates
 from inside the app don't show that warning.
 
+The workflows name each GitHub action by its commit, so a changed tag can't bring other code near the signing key. To
+update one, look up the new commit (`gh api repos/<owner>/<action>/commits/<tag> -q .sha`) and read what changed.
+
 ## Shortcuts
 
 The installer's last page offers a desktop shortcut and a Start menu entry (`src-tauri/installer/hooks.nsh`). Installing
