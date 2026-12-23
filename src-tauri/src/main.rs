@@ -11,6 +11,7 @@ mod debug;
 mod elevated;
 mod icon_cache;
 mod icons;
+mod in_use;
 mod per_user;
 mod pipe;
 mod powershell;

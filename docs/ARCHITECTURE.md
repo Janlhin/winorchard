@@ -44,6 +44,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `shortcuts.rs`           | Removes desktop shortcuts and Start menu entries that installs, and updates on the desktop, add.                      |
 | `installer/hooks.nsh`    | (`src-tauri/installer/`) WinOrchard's own installer: the shortcut choices on its last page.                           |
 | `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                                            |
+| `in_use.rs`              | After a failed update: which open programs use the app's files.                                                       |
 | `icon_cache.rs`          | Keeps found icons on disk, and says when one is looked up again.                                                      |
 | `icons.rs`, `icons.ps1`  | App icons for the lists, from Windows' uninstall entries and Start menu.                                              |
 | `sample.rs`              | Sample mode (Settings > Developer): made-up apps and tools, pretend actions, to try screens safely.                   |

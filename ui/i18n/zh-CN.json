@@ -131,6 +131,7 @@
   "The installer was cancelled.": "安装程序已被取消。",
   "The installer needs administrator rights.": "安装程序需要管理员权限。",
   "The installer couldn't be downloaded.": "无法下载安装程序。",
+  "The installer failed, and this app is in use by {0}. Close {0} and try again.": "安装失败，此应用正在被 {0} 使用。请关闭 {0} 后重试。",
   "The installer reported an error.": "安装程序报告了一个错误。",
   "winget couldn't read this app's catalog entry.": "winget 无法读取此应用的目录条目。",
   "winget has no installer for this PC.": "winget 没有适用于此电脑的安装程序。",

@@ -14,12 +14,13 @@ pub fn is_per_user(_name: &str) -> bool {
 
 /// winget's name for an app is often the start of the name Windows lists ("Zoom" for "Zoom Workplace (64-bit)").
 fn matches_any(names: &[String], name: &str) -> bool {
-    let name = name.to_lowercase();
-    let with_space = format!("{name} ");
-    names
-        .iter()
-        .map(|n| n.to_lowercase())
-        .any(|n| n == name || n.starts_with(&with_space))
+    names.iter().any(|listed| is_same_app(listed, name))
+}
+
+/// `listed` is the name in Windows' uninstall entries, `name` winget's.
+pub fn is_same_app(listed: &str, name: &str) -> bool {
+    let (listed, name) = (listed.to_lowercase(), name.to_lowercase());
+    listed == name || listed.starts_with(&format!("{name} "))
 }
 
 #[cfg(windows)]

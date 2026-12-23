@@ -9,6 +9,27 @@ pub fn refuses_administrator(code: Option<&str>) -> bool {
     code.is_some_and(|code| code.eq_ignore_ascii_case(REFUSES_ADMINISTRATOR))
 }
 
+/// The installer failed in a way that open files may explain: its own error, or winget's "in use".
+pub fn may_be_in_use(code: Option<&str>) -> bool {
+    const CODES: &[&str] = &[
+        "0x8A150006", // the installer's own error
+        "0x8A150049", // the same, for an .msi
+        "0x8A150101", // the app is in use
+        "0x8A150103", // its files are
+        "0x8A150111", // so is a part it needs
+        "0x80073D02", // Microsoft Store apps
+    ];
+    code.is_some_and(|code| CODES.iter().any(|known| known.eq_ignore_ascii_case(code)))
+}
+
+/// Names the programs to close, and keeps the codes at the end of `message`. The window translates this sentence
+/// (`ui/i18n/language.ts`), so it has to change there too.
+pub fn blame(message: &str, programs: &[String]) -> String {
+    let codes = message.rfind(" (0x").map_or("", |start| &message[start..]);
+    let names = programs.join(", ");
+    format!("The installer failed, and this app is in use by {names}. Close {names} and try again.{codes}")
+}
+
 /// A short explanation, with winget's code after it, and the installer's own exit code (`exit`) if it had one.
 pub fn explain(status: &str, code: Option<&str>, exit: Option<u32>, detail: Option<&str>) -> String {
     let code = code.filter(|c| !c.is_empty() && *c != "0x00000000");
@@ -109,6 +130,22 @@ mod tests {
         for not_in_use in ["0x8A150056", "0x80073CF3"] {
             assert!(!text(not_in_use).contains("in use"), "{}", text(not_in_use));
         }
+    }
+
+    #[test]
+    fn the_programs_to_close_are_named_in_front_of_the_codes() {
+        let message = "The installer reported an error. (0x8A150006, exit code 6)";
+        assert_eq!(
+            blame(message, &["Chat".into(), "Notes".into()]),
+            "The installer failed, and this app is in use by Chat, Notes. Close Chat, Notes and try again. \
+             (0x8A150006, exit code 6)"
+        );
+        assert!(may_be_in_use(Some("0x8a150006")));
+        assert!(
+            !may_be_in_use(Some("0x80190193")),
+            "a refused download has nothing to do with it"
+        );
+        assert!(!may_be_in_use(None));
     }
 
     #[test]
