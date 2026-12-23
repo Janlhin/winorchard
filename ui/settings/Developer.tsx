@@ -58,13 +58,13 @@ const TEXT = {
     return t('Developer');
   },
   get description() {
-    return t('For testing WinOrchard. Nothing here installs or updates your apps.');
+    return t('Nothing here installs or updates your apps.');
   },
   get sample() {
     return t('Use sample data');
   },
   get sampleDescription() {
-    return t('Updates and installs are simulated. No system updates run in this mode.');
+    return t('Updates and installs are simulated, on the System tab too.');
   },
   get failures() {
     return t('Make sample operations fail');
@@ -73,19 +73,19 @@ const TEXT = {
     return t('Clear all caches');
   },
   get cleared() {
-    return t('Saved update list and in-memory caches cleared.');
+    return t('Caches cleared.');
   },
   get reset() {
     return t('Reset settings');
   },
   get resetDone() {
-    return t('Settings restored to defaults.');
+    return t('Settings reset.');
   },
   get open() {
     return t('Open log file');
   },
   get refresh() {
-    return t('Check for updates now');
+    return t('Check for updates');
   },
   get admin() {
     return t('Test administrator prompt');
@@ -100,7 +100,7 @@ const TEXT = {
     return t('No log entries.');
   },
   get sampleLocked() {
-    return t('Sample mode is forced for this session by --sample.');
+    return t('Turned on by --sample for this session.');
   },
 };
 

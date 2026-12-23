@@ -62,7 +62,7 @@ const TEXT = {
     return t('Unskip');
   },
   get noSkipped() {
-    return t('No skipped updates.');
+    return t('None');
   },
 };
 
@@ -125,7 +125,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
             />
           </Card>
           <Heading>{t('General')}</Heading>
-          <Card title={t('Language')} description={t('Choose the language used in WinOrchard.')}>
+          <Card title={t('Language')}>
             <select
               aria-label={t('Language')}
               class="min-w-36 rounded-control border border-control-line bg-window px-2 py-1"
@@ -143,7 +143,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
               </option>
             </select>
           </Card>
-          <Card title={TEXT.appTheme} description={t('Follow Windows, or always light or dark.')}>
+          <Card title={TEXT.appTheme}>
             <select
               aria-label={TEXT.appTheme}
               class="min-w-36 rounded-control border border-control-line bg-window px-2 py-1"
@@ -160,26 +160,18 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
           </Card>
           <Card
             title={t('Keeps running when closed')}
-            description={t('WinOrchard stays in the notification area. Click its icon to open it again.')}
+            description={t('Click the icon in the notification area to open it again.')}
           >
             <Button onClick={() => void commands.quitApp()}>{TEXT.quit}</Button>
           </Card>
           <Heading>{t('App updates')}</Heading>
-          <Card
-            title={TEXT.launch}
-            description={t('When off, WinOrchard shows its saved list until you press refresh.')}
-          >
+          <Card title={TEXT.launch} description={t('When off, the saved list shows until you refresh.')}>
             <Switch label={TEXT.launch} checked={preferences.checkOnLaunch} change={() => toggle('checkOnLaunch')} />
           </Card>
-          <Card
-            title={TEXT.elevate}
-            description={t(
-              'Windows asks once instead of for each app. Apps installed just for your account skip the administrator helper.',
-            )}
-          >
+          <Card title={TEXT.elevate} description={t('Not used for apps installed just for your account.')}>
             <Switch label={TEXT.elevate} checked={preferences.elevateBatches} change={() => toggle('elevateBatches')} />
           </Card>
-          <Card title={TEXT.unknown} description={t('Some apps do not report their installed version to Windows.')}>
+          <Card title={TEXT.unknown} description={t("Some apps don't report their version.")}>
             <Switch
               label={TEXT.unknown}
               checked={preferences.showUnknownVersions}
@@ -188,7 +180,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
           </Card>
           <div class="rounded-card border border-line bg-card p-4">
             <p>{t('Skipped updates')}</p>
-            <p class="text-xs text-muted">{t('A skipped app appears again when a newer version is available.')}</p>
+            <p class="text-xs text-muted">{t('Apps return when a newer version is out.')}</p>
             {Object.keys(preferences.skipped).length === 0 && <p class="mt-2 text-xs text-muted">{TEXT.noSkipped}</p>}
             {Object.entries(preferences.skipped).map(([key, version]) => (
               <div key={key} class="mt-2 flex items-center justify-between gap-4">
@@ -221,7 +213,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
           </Card>
           <Card
             title={TEXT.developer}
-            description={t('Shows tools for testing WinOrchard, such as sample data, simulated runs and the log.')}
+            description={t('Sample data, simulated runs and the log, for testing WinOrchard.')}
           >
             <Switch
               label={TEXT.developer}
@@ -253,7 +245,7 @@ function packageLabel(key: string): string {
 }
 
 function topgradeDescription(installed: boolean | undefined): string {
-  const about = t('Update other tools such as Scoop, npm, pip, Rust, and WSL through Topgrade.');
+  const about = t('Updates tools such as Scoop, npm, pip, Rust and WSL through Topgrade.');
   if (installed !== false) return about;
-  return `${about} ${t('Not installed. The System tab offers to install it.')}`;
+  return `${about} ${t('Install it from the System tab.')}`;
 }

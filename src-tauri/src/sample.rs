@@ -90,7 +90,7 @@ impl Sample {
         let message = if !found {
             "Choose a sample package to simulate this action."
         } else if !success {
-            "Simulated failure. Nothing was installed or changed."
+            "Simulated failure. Nothing was changed."
         } else {
             ""
         };

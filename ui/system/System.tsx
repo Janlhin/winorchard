@@ -43,13 +43,13 @@ const TEXT = {
     return t('System updates');
   },
   get empty() {
-    return t('Switch on the tools to update, then press Update. Select a tool to see what it runs.');
+    return t('Switch on the tools to update. Select one to see what it runs.');
   },
   get notReady() {
-    return t("WinOrchard can't run this tool now, so it stays off.");
+    return t("WinOrchard can't run this tool now.");
   },
   get none() {
-    return t('No available Topgrade steps were found.');
+    return t('No tools found.');
   },
   get preview() {
     return t('What it runs');
@@ -64,7 +64,7 @@ const TEXT = {
     return t('Update everything else with Topgrade');
   },
   get setupDescription() {
-    return t('Topgrade can update tools such as Scoop, npm, pip, Rust, and WSL.');
+    return t('Tools such as Scoop, npm, pip, Rust and WSL.');
   },
   get install() {
     return t('Install Topgrade');
@@ -76,10 +76,10 @@ const TEXT = {
     return t('Learn more');
   },
   get confirmation() {
-    return t('Run the selected updates on this PC?');
+    return t('Run the selected updates?');
   },
   get running() {
-    return t('Running selected steps…');
+    return t('Updating…');
   },
   get done() {
     return t('Completed');

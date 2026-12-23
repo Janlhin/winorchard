@@ -27,7 +27,7 @@ const TEXT = {
     return t('Installed.');
   },
   get restart() {
-    return t('Done. Restart Windows to finish.');
+    return t('Restart Windows to finish.');
   },
 };
 

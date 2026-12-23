@@ -8,7 +8,7 @@ const TEXT = {
     return t('An update is still running');
   },
   get message() {
-    return t('WinOrchard can quit once the current step is done, so no installer is cut off halfway.');
+    return t('The current step finishes first, so no installer is cut off.');
   },
   get quitting() {
     return t('Quitting after the current step…');

@@ -14,7 +14,7 @@ import { versionText } from './versions';
 const TEXT = {
   selected: (n: number) => t('{0} apps selected', n),
   get ready() {
-    return t('Updated one after another, with one Windows prompt for all. Runtimes go last.');
+    return t('One after another, with one Windows prompt. Runtimes go last.');
   },
   update: (n: number) => t('Update {0} apps', n),
   get interruptedTitle() {
@@ -22,7 +22,7 @@ const TEXT = {
   },
   interruptedMessage: (n: number) =>
     t(
-      "WinOrchard was closed while updating, probably by an installer that replaces files WinOrchard uses. The {0} apps it didn't get to are selected: press Update to carry on.",
+      'WinOrchard was closed, probably by an installer that replaces files it uses. The {0} remaining apps are selected: press Update to carry on.',
       n,
     ),
 };

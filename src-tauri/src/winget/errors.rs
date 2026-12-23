@@ -23,16 +23,13 @@ fn explain_code(code: &str) -> Option<&'static str> {
             "Couldn't connect to the download server. A firewall, VPN or proxy may be blocking Windows' download or install service."
         }
         "0X80190193" => {
-            "The download server refused the download (403). It may block your network or VPN; try again later or in the browser."
+            "The server refused the download (403). It may block your network or VPN; try again later or in the browser."
         }
-        "0X80190194" => {
-            "The installer is no longer at its download address (404). winget's catalog entry is out of date; try again in a day or two."
-        }
+        "0X80190194" => "winget's download link is out of date (404). Try again in a day or two.",
         "0X8A150011" => "The downloaded installer didn't match winget's record, so it wasn't run. Try again later.",
-        "0X8A150056" | "0X8A15010B" => "The app is running. Close it and try again.",
-        "0X80073CF3" | "0X80073D02" => "The app is running or in use. Close it and try again.",
+        "0X8A150056" | "0X8A15010B" | "0X80073CF3" | "0X80073D02" => "The app is in use. Close it and try again.",
         "0X800704C7" => "The installer was cancelled.",
-        "0X80070005" => "Access denied: the installer needs administrator rights.",
+        "0X80070005" => "The installer needs administrator rights.",
         _ => return None,
     };
     Some(text)
@@ -43,8 +40,8 @@ fn explain_status(status: &str, detail: Option<&str>) -> String {
         "DownloadError" => "The installer couldn't be downloaded.",
         "InstallError" => "The installer reported an error.",
         "CatalogError" => "winget couldn't read this app's catalog entry.",
-        "NoApplicableInstallers" | "NoApplicableUpgrade" => "winget has no installer for this PC's setup.",
-        "BlockedByPolicy" => "Blocked by a Windows policy on this PC.",
+        "NoApplicableInstallers" | "NoApplicableUpgrade" => "winget has no installer for this PC.",
+        "BlockedByPolicy" => "Blocked by a Windows policy.",
         _ => {
             let detail = detail.map(str::trim).unwrap_or_default();
             return if detail.is_empty() {

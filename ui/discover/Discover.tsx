@@ -31,7 +31,7 @@ const TEXT = {
     return t('No apps found.');
   },
   get start() {
-    return t('Search the winget catalog by name, like VLC or 7-Zip, then pick an app to install it.');
+    return t('Search for an app by name, like VLC or 7-Zip.');
   },
   get choose() {
     return t('Select an app to see its details.');

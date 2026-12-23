@@ -27,3 +27,17 @@ test('every literal text in the window has a Chinese translation', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test('no translation is left behind for a text that is gone', () => {
+  const rustFolder = fileURLToPath(new URL('../../src-tauri/src/', import.meta.url));
+  const rustFiles = readdirSync(rustFolder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.rs'))
+    .map((file) => join(rustFolder, file));
+  const files = [...sourceFiles(fileURLToPath(UI_FOLDER)), ...rustFiles];
+  const source = files
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n')
+    .replace(/\\(['"])/g, '$1');
+  const unused = Object.keys(chinese).filter((text) => !source.includes(`'${text}'`) && !source.includes(`"${text}"`));
+  assert.deepEqual(unused, []);
+});
