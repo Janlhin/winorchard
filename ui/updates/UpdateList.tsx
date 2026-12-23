@@ -11,7 +11,7 @@ import { AppIcon } from '../components/AppIcon';
 import { BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph, type GlyphName } from '../components/Glyph';
-import { findItem } from '../queue/queueState';
+import { canAdd, findItem } from '../queue/queueState';
 import { useQueue } from '../queue/useQueue';
 import { useListMotion } from '../motion/useListMotion';
 import type { Modifiers } from './selection';
@@ -52,10 +52,7 @@ export function UpdateList({ packages, icons, selectedIds, onClick, onUpdateAll,
   const updates = useUpdates();
   const { queue } = useQueue();
   // What is in the queue already, or just went through it, isn't added again.
-  const left = packages.filter((pkg) => {
-    const item = findItem(queue, pkg);
-    return !item || item.state === 'failed';
-  });
+  const left = packages.filter((pkg) => canAdd(findItem(queue, pkg)));
   const list = useListMotion(packages.map((pkg) => pkg.id));
 
   return (

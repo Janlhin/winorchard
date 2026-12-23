@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { InfoBar } from '../components/InfoBar';
 import { t } from '../i18n/language';
 import type { Package } from '../api/client';
-import { findItem, isPending } from '../queue/queueState';
+import { canAdd, findItem } from '../queue/queueState';
 import { useQueue } from '../queue/useQueue';
 import { versionText } from './versions';
 
@@ -37,7 +37,7 @@ type Props = {
 
 export function SelectionView({ selected, icons, interrupted, busy }: Props) {
   const { queue, add } = useQueue();
-  const left = selected.filter((pkg) => !isPending(findItem(queue, pkg)));
+  const left = selected.filter((pkg) => canAdd(findItem(queue, pkg)));
   return (
     <article class="motion-rise-inside flex flex-col p-8 pt-4">
       <h1 class="text-[28px] leading-9 font-semibold">{TEXT.selected(selected.length)}</h1>

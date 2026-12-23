@@ -16,7 +16,7 @@ import {
   type Shortcuts,
 } from '../bindings';
 import { savedShortcuts } from '../settings/preferences';
-import { EMPTY_QUEUE, newer } from './queueState';
+import { EMPTY_QUEUE, newer, updatedAndGone } from './queueState';
 
 export type QueueControls = {
   queue: QueueView;
@@ -37,6 +37,7 @@ function useQueueState(elevate: () => boolean): QueueControls {
   const [queue, setQueue] = useState(EMPTY_QUEUE);
   const [expanded, setExpanded] = useState(false);
   useRefreshWhenDone(queue.running);
+  useForgetUpdated(queue);
 
   useEffect(() => {
     const show = (next: QueueView) => setQueue((current) => newer(current, next));
@@ -89,6 +90,22 @@ function useRefreshWhenDone(running: boolean) {
     }
     wasRunning.current = running;
   }, [running, client]);
+}
+
+/**
+ * The queue's marks keep an updated app from being offered again. If the app leaves the queue before winget has
+ * answered, the list still has it, so it leaves the list too; the answer then decides.
+ */
+function useForgetUpdated(queue: QueueView) {
+  const client = useQueryClient();
+  const before = useRef(queue);
+  useEffect(() => {
+    const gone = updatedAndGone(before.current, queue);
+    before.current = queue;
+    if (gone.length === 0 || client.isFetching({ queryKey: ['updates'] }) === 0) return;
+    const isGone = (pkg: Package) => gone.some((updated) => updated.id === pkg.id && updated.source === pkg.source);
+    client.setQueryData<Package[]>(['updates'], (list) => list?.filter((pkg) => !isGone(pkg)));
+  }, [queue, client]);
 }
 
 const QueueContext = createContext<QueueControls | null>(null);

@@ -25,6 +25,17 @@ export function findItem(queue: QueueView, pkg: Pick<Package, 'id' | 'source'>):
   return queue.items.find((item) => item.pkg.id.toLowerCase() === id && item.pkg.source === pkg.source);
 }
 
+/** Whether an app can be added: it isn't in the queue, or it failed there. */
+export function canAdd(item: QueueItem | undefined): boolean {
+  return !item || item.state === 'failed';
+}
+
+/** Updated apps that were in the queue `before` and have left it. */
+export function updatedAndGone(before: QueueView, now: QueueView): Package[] {
+  const updated = withState(before, 'done').filter((item) => item.action === 'update');
+  return updated.map((item) => item.pkg).filter((pkg) => !findItem(now, pkg));
+}
+
 export function isPending(item: QueueItem | undefined): boolean {
   return item?.state === 'waiting' || item?.state === 'running';
 }
