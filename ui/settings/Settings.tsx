@@ -12,6 +12,7 @@ import { Switch } from '../components/Switch';
 import { Card, Heading } from './Card';
 import { Developer, turnOffDeveloperOptions } from './Developer';
 import { DEFAULT_PREFERENCES, type Preferences } from './preferences';
+import { ProblemReport } from './ProblemReport';
 import { ProjectCard } from './ProjectCard';
 import type { useAppUpdate } from './useAppUpdate';
 
@@ -78,6 +79,7 @@ type Props = {
 export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdate, busy }: Props) {
   const topgrade = useTopgradeAvailable(true);
   const [version, setVersion] = useState('');
+  const [reporting, setReporting] = useState(false);
   const [folderError, setFolderError] = useState('');
 
   useEffect(() => {
@@ -116,7 +118,13 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
       </header>
       <div class="min-h-0 overflow-y-auto">
         <div class="mx-auto max-w-200 space-y-1 px-1 pb-6">
-          <ProjectCard version={version} appUpdate={appUpdate} onShowNotes={onShowNotes} />
+          <ProjectCard
+            version={version}
+            appUpdate={appUpdate}
+            onShowNotes={onShowNotes}
+            onReport={() => setReporting(true)}
+          />
+          {reporting && <ProblemReport onClose={() => setReporting(false)} />}
           <Card title={TEXT.autoUpdate} description={t('Shows a button in the title bar when there is one.')}>
             <Switch
               label={TEXT.autoUpdate}

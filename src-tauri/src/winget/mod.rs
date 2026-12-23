@@ -124,6 +124,11 @@ pub fn run_action(action: Action, id: &str, source: &str) -> Outcome {
         || powershell::run(&script, &env).and_then(|json| parse_outcome(&json)),
         describe_outcome,
     );
+    if let Ok(outcome) = &result
+        && !outcome.success
+    {
+        debug::problem(&format!("{cmdlet} {id}: {}", outcome.message));
+    }
     result.unwrap_or_else(|message| Outcome {
         success: false,
         message,
@@ -133,15 +138,11 @@ pub fn run_action(action: Action, id: &str, source: &str) -> Outcome {
 }
 
 fn describe_outcome(outcome: &Outcome) -> String {
-    let status = if outcome.success {
-        "Ok".to_string()
-    } else {
-        outcome.message.clone()
-    };
+    let status = if outcome.success { "Ok" } else { "not done" };
     if outcome.restart_needed {
         format!("{status} (restart needed)")
     } else {
-        status
+        status.to_string()
     }
 }
 
