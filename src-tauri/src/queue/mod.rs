@@ -43,7 +43,7 @@ pub struct QueueItem {
     /// Whether it may use the shared administrator prompt (Settings > "One administrator prompt for several apps").
     #[serde(skip)]
     elevate: bool,
-    /// What an install may add; an update leaves shortcuts alone. Sent to the window so trying again keeps the choice.
+    /// What the app may add; of an update, only `desktop` counts. Sent to the window so trying again keeps the choice.
     pub shortcuts: Shortcuts,
 }
 
@@ -216,9 +216,7 @@ impl Queue {
                 app.state::<Sample>()
                     .action(&next.pkg.id, next.action == Action::Update)
             } else {
-                let before = (next.action == Action::Install)
-                    .then(|| Before::look(app, next.shortcuts))
-                    .flatten();
+                let before = Before::look(app, next.action, next.shortcuts);
                 let outcome = run_one(&next, &mut admin);
                 if outcome.success {
                     icons::forget(&next.pkg.id);

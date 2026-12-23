@@ -1,5 +1,6 @@
-//! Installing an app without its desktop shortcut or Start menu entry. Installers decide about these themselves and
-//! have no common switch for it, so WinOrchard looks before and after an install and removes the new ones that aren't
+//! Installing an app without its desktop shortcut or Start menu entry, and updating one without a desktop shortcut
+//! coming back. Installers decide about these themselves and
+//! have no common switch for it, so WinOrchard looks before and after and removes the new ones that aren't
 //! wanted. Those in the folders all accounts share need administrator rights: the queue collects them and asks once
 //! (`elevated::delete_shared_shortcuts`). Microsoft Store apps are always in the Start menu; they have no such file.
 
@@ -12,13 +13,14 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 
 use crate::debug;
+use crate::winget::Action;
 
 /// Start menu folders are one or two levels deep; this only guards against a folder that links back to itself.
 const MAX_DEPTH: usize = 5;
 /// Programs that start with Windows. Not a Start menu entry, so never touched.
 const AUTOSTART_FOLDER: &str = "Startup";
 
-/// What a newly installed app may add.
+/// What an app may add.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Shortcuts {
@@ -32,29 +34,34 @@ struct Folder {
     is_start_menu: bool,
 }
 
-/// The shortcuts there were before an install, in the folders where new ones aren't wanted.
+/// The shortcuts there were before an install or update, in the folders where new ones aren't wanted.
 pub struct Before {
     folders: Vec<Folder>,
     known: HashSet<PathBuf>,
+    action: Action,
 }
 
 impl Before {
     /// `None` when every shortcut is welcome.
-    pub fn look(app: &AppHandle, wanted: Shortcuts) -> Option<Self> {
+    pub fn look(app: &AppHandle, action: Action, wanted: Shortcuts) -> Option<Self> {
+        let wanted = wanted_after(action, wanted);
         if wanted.desktop && wanted.start_menu {
             return None;
         }
-        Some(Self::look_in(unwanted_folders(app, wanted)))
+        Some(Self::look_in(unwanted_folders(app, wanted), action))
     }
 
-    fn look_in(folders: Vec<Folder>) -> Self {
+    fn look_in(folders: Vec<Folder>, action: Action) -> Self {
         let known = folders.iter().flat_map(shortcuts_in).collect();
-        Self { folders, known }
+        Self { folders, known, action }
     }
 
     /// Removes the shortcuts that are new since. Returns those that need administrator rights.
     pub fn remove_new(&self) -> Vec<PathBuf> {
         let mut need_admin = Vec::new();
+        if self.action == Action::Update && self.one_is_gone() {
+            return need_admin;
+        }
         for folder in &self.folders {
             for file in shortcuts_in(folder) {
                 if self.known.contains(&file) {
@@ -71,6 +78,19 @@ impl Before {
             }
         }
         need_admin
+    }
+
+    /// An update that renames its shortcut ("App 5.1" to "App 5.3") deletes the one the user kept: the new one stays.
+    fn one_is_gone(&self) -> bool {
+        self.known.iter().any(|file| !file.exists())
+    }
+}
+
+/// An update may rename its Start menu entry, or add one for a new program: those are left alone.
+fn wanted_after(action: Action, wanted: Shortcuts) -> Shortcuts {
+    Shortcuts {
+        start_menu: wanted.start_menu || action == Action::Update,
+        ..wanted
     }
 }
 
@@ -145,10 +165,44 @@ mod tests {
     }
 
     fn look(root: &Path, is_start_menu: bool) -> Before {
-        Before::look_in(vec![Folder {
-            root: root.into(),
-            is_start_menu,
-        }])
+        look_before(Action::Install, root, is_start_menu)
+    }
+
+    fn look_before(action: Action, root: &Path, is_start_menu: bool) -> Before {
+        let root = root.into();
+        Before::look_in(vec![Folder { root, is_start_menu }], action)
+    }
+
+    #[test]
+    fn a_desktop_shortcut_an_update_puts_back_goes() {
+        let desktop = tempfile::tempdir().unwrap();
+        let other = touch(desktop.path().join("Other.lnk"));
+        let before = look_before(Action::Update, desktop.path(), false);
+        let back = touch(desktop.path().join("App.lnk"));
+        assert!(before.remove_new().is_empty());
+        assert!(!back.exists() && other.exists());
+    }
+
+    #[test]
+    fn a_desktop_shortcut_an_update_renames_stays() {
+        let desktop = tempfile::tempdir().unwrap();
+        let old = touch(desktop.path().join("App 5.1.lnk"));
+        let before = look_before(Action::Update, desktop.path(), false);
+        fs::remove_file(old).unwrap();
+        let new = touch(desktop.path().join("App 5.3.lnk"));
+        before.remove_new();
+        assert!(new.exists());
+    }
+
+    #[test]
+    fn updates_leave_the_start_menu_alone() {
+        let none = Shortcuts {
+            desktop: false,
+            start_menu: false,
+        };
+        assert_eq!(wanted_after(Action::Install, none), none);
+        let after_update = wanted_after(Action::Update, none);
+        assert!(after_update.start_menu && !after_update.desktop);
     }
 
     #[test]

@@ -19,7 +19,7 @@ pub fn queue(queue: State<'_, Arc<Queue>>) -> QueueView {
 }
 
 /// Updates or installs these apps after whatever is already waiting. `elevate`: one administrator prompt for several.
-/// `shortcuts`: what installed apps may add.
+/// `shortcuts`: what the apps may add.
 #[tauri::command]
 #[specta::specta]
 pub fn add_to_queue(

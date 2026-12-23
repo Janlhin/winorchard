@@ -229,7 +229,7 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
           <Heading note={t('When off, removed after installing. Windows may ask for permission.')}>
             {t('Shortcuts for new apps')}
           </Heading>
-          <Card title={TEXT.desktopShortcuts}>
+          <Card title={TEXT.desktopShortcuts} description={t('Also applies to updates.')}>
             <Switch
               label={t('Desktop shortcuts for new apps')}
               checked={preferences.desktopShortcuts}

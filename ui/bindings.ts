@@ -163,7 +163,7 @@ async queue() : Promise<QueueView> {
 },
 /**
  * Updates or installs these apps after whatever is already waiting. `elevate`: one administrator prompt for several.
- * `shortcuts`: what installed apps may add.
+ * `shortcuts`: what the apps may add.
  */
 async addToQueue(packages: Package[], action: Action, elevate: boolean, shortcuts: Shortcuts) : Promise<void> {
     await TAURI_INVOKE("add_to_queue", { packages, action, elevate, shortcuts });
@@ -284,7 +284,7 @@ export type QueueItem = { pkg: Package; action: Action; state: ItemState;
  */
 message: string; 
 /**
- * What an install may add; an update leaves shortcuts alone. Sent to the window so trying again keeps the choice.
+ * What the app may add; of an update, only `desktop` counts. Sent to the window so trying again keeps the choice.
  */
 shortcuts: Shortcuts }
 /**
@@ -312,7 +312,7 @@ adminDeclined: boolean }
  */
 export type QuitRequested = null
 /**
- * What a newly installed app may add.
+ * What an app may add.
  */
 export type Shortcuts = { desktop: boolean; startMenu: boolean }
 export type SystemResult = { success: boolean; output: string }

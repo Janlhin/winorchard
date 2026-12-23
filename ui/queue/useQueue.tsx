@@ -23,7 +23,7 @@ export type QueueControls = {
   /** Whether the card shows its list. */
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
-  /** `shortcuts`: what an install may add; without it, the settings decide. */
+  /** `shortcuts`: what the apps may add; without it, the settings decide. */
   add: (packages: Package[], action: Action, shortcuts?: Shortcuts) => void;
   retry: (items: QueueItem[]) => void;
   remove: (pkg: Package) => void;
