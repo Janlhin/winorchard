@@ -24,6 +24,8 @@
   --color-subtle-selected: rgb(255 255 255 / 0.04);
   --color-line: rgb(255 255 255 / 0.07);
   --color-control-line: rgb(255 255 255 / 0.09);
+  /* A switched-off switch's outline, strong enough to see: WinUI's ControlStrongStrokeColorDefault */
+  --color-switch-line: rgb(255 255 255 / 0.54);
 
   /* A dialog over the page: WinUI's SolidBackgroundFillColorBase alternative and SmokeFillColorDefault */
   --color-dialog: #2b2b2b;
@@ -150,6 +152,7 @@ body {
   --color-subtle-selected: rgb(0 0 0 / 0.024);
   --color-line: rgb(0 0 0 / 0.0578);
   --color-control-line: rgb(0 0 0 / 0.1);
+  --color-switch-line: rgb(0 0 0 / 0.45);
   --color-text: rgb(0 0 0 / 0.896);
   --color-muted: rgb(0 0 0 / 0.62);
   --color-faint: rgb(0 0 0 / 0.5);

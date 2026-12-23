@@ -1,8 +1,14 @@
 /** The Settings page's blocks: a section heading, and WinUI's settings card with its control on the right. */
 import type { ComponentChildren } from 'preact';
 
-export function Heading({ children }: { children: ComponentChildren }) {
-  return <h2 class="pt-4 pb-1 font-semibold">{children}</h2>;
+/** `note` is for what applies to every card in the section. */
+export function Heading({ children, note }: { children: ComponentChildren; note?: string }) {
+  return (
+    <div class="pt-4 pb-1">
+      <h2 class="font-semibold">{children}</h2>
+      {note && <p class="text-xs text-muted">{note}</p>}
+    </div>
+  );
 }
 
 type CardProps = { title: string; description?: string; children?: ComponentChildren };

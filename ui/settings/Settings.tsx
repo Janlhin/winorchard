@@ -226,30 +226,27 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
               <Button onClick={() => onChange({ ...preferences, selfUpdating: [] })}>{t('Clear list')}</Button>
             </Card>
           )}
-          <Heading>{t('Shortcuts for new apps')}</Heading>
-          <Card
-            title={TEXT.desktopShortcuts}
-            description={t('When off, removed after installing. Windows may ask for permission.')}
-          >
+          <Heading note={t('When off, removed after installing. Windows may ask for permission.')}>
+            {t('Shortcuts for new apps')}
+          </Heading>
+          <Card title={TEXT.desktopShortcuts}>
             <Switch
-              label={TEXT.desktopShortcuts}
+              label={t('Desktop shortcuts for new apps')}
               checked={preferences.desktopShortcuts}
               change={() => toggle('desktopShortcuts')}
             />
           </Card>
           <Card
             title={TEXT.startMenu}
-            description={t(
-              'When off, removed after installing. Windows may ask for permission, and Search may miss the app. Store apps always stay.',
-            )}
+            description={t("When off, Windows Search may not find the app. Doesn't affect Microsoft Store apps.")}
           >
             <Switch
-              label={TEXT.startMenu}
+              label={t('Start menu shortcuts for new apps')}
               checked={preferences.startMenuEntries}
               change={() => toggle('startMenuEntries')}
             />
           </Card>
-          <Card title={TEXT.askShortcuts} description={t('Starts with the choices above.')}>
+          <Card title={TEXT.askShortcuts} description={t('Your choices above are preselected.')}>
             <Switch
               label={TEXT.askShortcuts}
               checked={preferences.askShortcuts}
