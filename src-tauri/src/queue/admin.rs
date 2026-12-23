@@ -98,6 +98,7 @@ fn wants_helper(item: &QueueItem) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
     use std::process::{Command, Stdio};
 
     use super::super::tests::{BOTH, package};
@@ -130,11 +131,11 @@ mod tests {
 
     #[test]
     fn apps_after_a_helper_that_died_run_the_normal_way() {
-        let folder = tempfile::tempdir().unwrap();
         let mut process = Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
         process.wait().unwrap();
+        let (helper, _other_end) = Helper::for_test(process, "A.A");
         let mut admin = Admin {
-            helper: Some(Helper::for_test(folder.path(), process, "A.A")),
+            helper: Some(helper),
             ..Admin::default()
         };
         assert!(admin.update(&item("A.A", Action::Update, true)).is_none());
@@ -142,7 +143,6 @@ mod tests {
 
     /// Plays a helper whose update ends with `code`, and returns what the queue is told.
     fn update_ending_with(code: &str) -> Option<Outcome> {
-        let folder = tempfile::tempdir().unwrap();
         // Waits for input until this test is done.
         let mut process = Command::new("cmd")
             .args(["/d", "/c", "set /p wait="])
@@ -151,12 +151,13 @@ mod tests {
             .spawn()
             .unwrap();
         let _keeps_it_open = process.stdin.take();
+        let (helper, mut other_end) = Helper::for_test(process, "A.A");
         let mut admin = Admin {
-            helper: Some(Helper::for_test(folder.path(), process, "A.A")),
+            helper: Some(helper),
             ..Admin::default()
         };
         let answer = format!(r#"{{"Status":"InstallError","Reboot":false,"Message":"","Code":"{code}","Exit":0}}"#);
-        std::fs::write(folder.path().join("00001.result"), answer).unwrap();
+        writeln!(other_end, "{answer}").unwrap();
         admin.update(&item("A.A", Action::Update, true))
     }
 

@@ -3,16 +3,16 @@
 //!
 //! Safety: the apps it may update are fixed when it starts. They travel inside the script itself as base64 data
 //! (never pasted in as code), and Windows shows the prompt for that exact script. WinOrchard then only says which of
-//! those apps to do next, through numbered files in a work folder; an id outside the list is refused. It can only
-//! update, never install, and it quits when WinOrchard closes (it watches WinOrchard's process id).
+//! those apps to do next, through a private pipe (`pipe.rs`); an id outside the list is refused. It can only update,
+//! never install, and it quits when WinOrchard closes, because the pipe closes too. PowerShell itself has to come from
+//! a folder only administrators can change (`powershell::protected_executable`).
 //!
 //! `delete_shared_shortcuts` asks separately, and its script only deletes shortcuts in Windows' two shared folders.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs;
 use std::os::windows::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,8 +24,9 @@ use windows_sys::Win32::System::Threading::WaitForSingleObject;
 use windows_sys::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
+use crate::pipe::{Line, Listener};
 use crate::winget::{Outcome, Package, errors};
-use crate::{app_info, debug, powershell};
+use crate::{debug, powershell};
 
 /// Windows' "the user said No" error from the UAC prompt.
 const ERROR_CANCELLED: u32 = 1223;
@@ -33,6 +34,8 @@ const ERROR_CANCELLED: u32 = 1223;
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
 /// Deleting a few shortcuts takes a moment; PowerShell's own start is most of it.
 const DELETE_TIMEOUT_MS: u32 = 60_000;
+/// WinOrchard is already listening when the helper starts.
+const CONNECT_TIMEOUT_MS: u32 = 10_000;
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// The longest winget id the helper accepts (winget's own limit is 128).
 const MAX_ID_LENGTH: usize = 128;
@@ -46,10 +49,9 @@ pub enum Start {
 }
 
 pub struct Helper {
-    dir: PathBuf,
+    line: Line,
     process: ProcessHandle,
     allowed: HashSet<String>,
-    next_job: u32,
 }
 
 /// The helper's process handle. Only this module uses it, from one thread at a time.
@@ -76,7 +78,7 @@ struct Allowed<'a> {
     source: &'a str,
 }
 
-/// What the helper writes for each job.
+/// What the helper answers for each app.
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct RawResult {
@@ -111,20 +113,17 @@ impl Helper {
         if allowed.is_empty() {
             return Start::Failed("No apps the helper can update".into());
         }
-        let dir = app_info::data_dir().join("elevated").join(unique_name());
-        if let Err(error) = fs::create_dir_all(&dir) {
-            return Start::Failed(error.to_string());
-        }
-        let script = helper_script(&allowed, &dir);
-        let process = match run_as_administrator(&script) {
+        let name = unique_name();
+        let listener = match Listener::new(&name) {
+            Ok(listener) => listener,
+            Err(error) => return Start::Failed(error.to_string()),
+        };
+        let process = match run_as_administrator(&helper_script(&allowed, &name)) {
             Ok(process) => process,
-            Err(start) => {
-                let _ = fs::remove_dir_all(&dir);
-                return start;
-            }
+            Err(start) => return start,
         };
         let ids = allowed.iter().map(|a| a.id.to_string()).collect();
-        wait_until_ready(dir, process, ids)
+        wait_until_ready(listener, process, ids)
     }
 
     /// True when it stopped by itself, such as when an installer closed every PowerShell.
@@ -138,25 +137,11 @@ impl Helper {
 
     /// Asks the helper to update one app and waits for the result. Blocks: call it from a worker thread.
     pub fn update(&mut self, id: &str) -> Outcome {
-        self.next_job += 1;
-        let name = format!("{:05}", self.next_job);
-        let job = self.dir.join(format!("{name}.job"));
-        let result = self.dir.join(format!("{name}.result"));
-        let staged = self.dir.join(format!("{name}.job.tmp"));
-        // Written under another name first, so the helper never reads a half-written job.
-        if let Err(error) = fs::write(&staged, id).and_then(|_| fs::rename(&staged, &job)) {
-            return failure(format!("Couldn't hand the app to the administrator helper: {error}"));
-        }
-
         let started = Instant::now();
-        while !result.exists() {
-            if self.process.has_exited() {
-                return failure("The administrator helper stopped unexpectedly.".into());
-            }
-            thread::sleep(POLL_INTERVAL);
-        }
-        let outcome = read_result(&result);
-        let _ = fs::remove_file(&result);
+        let Ok(answer) = self.line.send(id).and_then(|_| self.line.receive()) else {
+            return failure("The administrator helper stopped unexpectedly.".into());
+        };
+        let outcome = read_answer(&answer);
         let seconds = started.elapsed().as_secs_f64();
         debug::log(&format!(
             "[admin] update {id}: {} in {seconds:.1} s",
@@ -170,53 +155,36 @@ impl Helper {
 }
 
 impl Drop for Helper {
-    /// Tells the helper to quit, then removes its work folder once it has.
+    /// The pipe closes with it, and the helper quits.
     fn drop(&mut self) {
-        let _ = fs::write(self.dir.join("quit"), "1");
-        let dir = self.dir.clone();
-        let process = std::mem::replace(&mut self.process, ProcessHandle(std::ptr::null_mut()));
-        thread::spawn(move || {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            while !process.has_exited() && Instant::now() < deadline {
-                thread::sleep(POLL_INTERVAL);
-            }
-            let _ = fs::remove_dir_all(dir);
-        });
         debug::log("Administrator helper closed");
     }
 }
 
-fn wait_until_ready(dir: PathBuf, process: ProcessHandle, allowed: HashSet<String>) -> Start {
-    let ready_file = dir.join("ready");
+fn wait_until_ready(listener: Listener, process: ProcessHandle, allowed: HashSet<String>) -> Start {
     let started = Instant::now();
-    while !ready_file.exists() {
+    while !listener.is_connected().unwrap_or(false) {
         if process.has_exited() || started.elapsed() > READY_TIMEOUT {
-            let _ = fs::remove_dir_all(&dir);
             return Start::Failed("The administrator helper didn't start".into());
         }
         thread::sleep(POLL_INTERVAL);
     }
-    let is_admin = fs::read_to_string(&ready_file)
-        .unwrap_or_default()
-        .trim()
-        .eq_ignore_ascii_case("true");
+    let greeting = listener.into_line().and_then(|mut line| Ok((line.receive()?, line)));
+    let (is_admin, line) = match greeting {
+        Ok(greeting) => greeting,
+        Err(error) => return Start::Failed(error.to_string()),
+    };
     let seconds = started.elapsed().as_secs_f64();
     debug::log(&format!(
-        "Administrator helper ready for {} apps in {seconds:.1} s (administrator: {is_admin})",
-        allowed.len()
+        "Administrator helper ready for {} apps in {seconds:.1} s (administrator: {})",
+        allowed.len(),
+        is_admin.to_lowercase()
     ));
-    Start::Ready(Helper {
-        dir,
-        process,
-        allowed,
-        next_job: 0,
-    })
+    Start::Ready(Helper { line, process, allowed })
 }
 
-fn read_result(file: &Path) -> Outcome {
-    let text = fs::read_to_string(file).unwrap_or_default();
-    // PowerShell's Set-Content -Encoding utf8 starts the file with a byte-order mark.
-    let Ok(raw) = serde_json::from_str::<RawResult>(text.trim_start_matches('\u{feff}')) else {
+fn read_answer(text: &str) -> Outcome {
+    let Ok(raw) = serde_json::from_str::<RawResult>(text) else {
         return failure("The administrator helper gave an answer WinOrchard couldn't read.".into());
     };
     let code = raw.code.filter(|c| !c.is_empty());
@@ -295,22 +263,23 @@ fn delete_script(files: &[PathBuf]) -> String {
     )
 }
 
-/// The helper's script. Data (the allow-list, the folder) goes in as base64 and is decoded inside the script, so
-/// nothing in an app's id or a folder name can change what the script does.
-fn helper_script(allowed: &[Allowed], dir: &Path) -> String {
+/// The helper's script. Data (the allow-list, the pipe's name) goes in as base64 and is decoded inside the script, so
+/// nothing in an app's id can change what the script does. It first says whether it has administrator rights, then
+/// answers each id with one line. `Anonymous`: WinOrchard's end of the pipe can't borrow the helper's rights.
+fn helper_script(allowed: &[Allowed], pipe: &str) -> String {
     let encode = |text: &str| BASE64.encode(text.as_bytes());
     let allowed_json = serde_json::to_string(allowed).unwrap_or_default();
     format!(
         "$ErrorActionPreference='Stop';Import-Module Microsoft.WinGet.Client;\
          function D($s){{[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($s))}};\
-         $allowed=@(ConvertFrom-Json (D '{allowed}'));$dir=D '{dir}';$parent={parent};\
-         Set-Content (Join-Path $dir 'ready') ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator);\
-         while($true){{\
-          if(-not (Get-Process -Id $parent -EA SilentlyContinue)){{break}};\
-          if(Test-Path (Join-Path $dir 'quit')){{break}};\
-          $job=Get-ChildItem $dir -Filter *.job | Sort-Object Name | Select-Object -First 1;\
-          if(-not $job){{Start-Sleep -Milliseconds 250;continue}};\
-          $n=$job.BaseName;$id=(Get-Content $job.FullName -Raw).Trim();Remove-Item $job.FullName;\
+         $allowed=@(ConvertFrom-Json (D '{allowed}'));\
+         $pipe=[IO.Pipes.NamedPipeClientStream]::new('.',(D '{pipe}'),[IO.Pipes.PipeDirection]::InOut,\
+          [IO.Pipes.PipeOptions]::None,[Security.Principal.TokenImpersonationLevel]::Anonymous);\
+         $pipe.Connect({CONNECT_TIMEOUT_MS});$utf8=[Text.UTF8Encoding]::new($false);\
+         $in=[IO.StreamReader]::new($pipe,$utf8);$answer=[IO.StreamWriter]::new($pipe,$utf8);\
+         $answer.AutoFlush=$true;$answer.NewLine=\"`n\";\
+         $answer.WriteLine(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator));\
+         while($null -ne ($id=$in.ReadLine())){{\
           $out=[ordered]@{{Status='Refused';Reboot=$false;Message='Not in this batch';Code='';Exit=0}};\
           $a=$allowed | Where-Object {{$_.Id -ceq $id}} | Select-Object -First 1;\
           if($a){{try{{$h=@{{Id=$a.Id;MatchOption='Equals';Mode='Silent'}};if($a.Source){{$h.Source=$a.Source}};\
@@ -318,12 +287,10 @@ fn helper_script(allowed: &[Allowed], dir: &Path) -> String {
            $out.Exit=[uint32]$r.InstallerErrorCode;$out.Message=[string]$r.ExtendedErrorCode.Message;\
            if($r.ExtendedErrorCode){{$out.Code='0x{{0:X8}}' -f $r.ExtendedErrorCode.HResult}}\
           }}catch{{$out.Status='Error';$out.Message=$_.Exception.Message}}}};\
-          $tmp=Join-Path $dir \"$n.tmp\";($out|ConvertTo-Json -Compress)|Set-Content $tmp -Encoding utf8;\
-          Move-Item $tmp (Join-Path $dir \"$n.result\")\
+          $answer.WriteLine(($out|ConvertTo-Json -Compress))\
          }}",
         allowed = encode(&allowed_json),
-        dir = encode(&dir.to_string_lossy()),
-        parent = std::process::id(),
+        pipe = encode(pipe),
     )
 }
 
@@ -335,7 +302,7 @@ fn run_as_administrator(script: &str) -> Result<ProcessHandle, Start> {
         "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand {}",
         BASE64.encode(utf16)
     );
-    let file = wide(powershell::executable().as_os_str());
+    let file = wide(powershell::protected_executable().as_os_str());
     let verb = wide(OsStr::new("runas"));
     let parameters = wide(OsStr::new(&parameters));
 
@@ -365,31 +332,38 @@ fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(std::iter::once(0)).collect()
 }
 
-/// A folder name no other batch uses: the time in nanoseconds and WinOrchard's process id.
+/// A pipe name no other batch uses: the time in nanoseconds and WinOrchard's process id.
 fn unique_name() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    format!("{nanos:x}-{}", std::process::id())
+    format!("winorchard-{nanos:x}-{}", std::process::id())
 }
 
 #[cfg(test)]
 impl Helper {
-    /// A helper played by a test: `process` stands in for PowerShell, and the test writes the results into `dir`.
-    pub fn for_test(dir: &Path, process: std::process::Child, id: &str) -> Self {
+    /// A helper played by a test: `process` stands in for PowerShell. The other end of the pipe comes back too.
+    pub fn for_test(process: std::process::Child, id: &str) -> (Self, std::fs::File) {
         use std::os::windows::io::IntoRawHandle;
-        Helper {
-            dir: dir.into(),
+        let name = unique_name();
+        let listener = Listener::new(&name).unwrap();
+        let path = format!(r"\\.\pipe\{name}");
+        let other_end = std::fs::File::options().read(true).write(true).open(path).unwrap();
+        assert!(listener.is_connected().unwrap());
+        let helper = Helper {
+            line: listener.into_line().unwrap(),
             process: ProcessHandle(process.into_raw_handle()),
             allowed: HashSet::from([id.to_string()]),
-            next_job: 0,
-        }
+        };
+        (helper, other_end)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn package(id: &str, source: &str) -> Package {
@@ -413,29 +387,11 @@ mod tests {
     }
 
     #[test]
-    fn results_are_read_through_the_byte_order_mark() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("00001.result");
-        fs::write(
-            &file,
-            "\u{feff}{\"Status\":\"InstallError\",\"Reboot\":false,\"Message\":\"\",\"Code\":\"0x8A15005F\"}",
-        )
-        .unwrap();
-        let outcome = read_result(&file);
-        assert!(!outcome.success);
-        assert!(outcome.message.contains("install folder"));
-    }
-
-    #[test]
-    fn a_refusal_keeps_the_helpers_own_words() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("00001.result");
-        fs::write(
-            &file,
-            r#"{"Status":"Refused","Reboot":false,"Message":"Not in this batch","Code":""}"#,
-        )
-        .unwrap();
-        assert_eq!(read_result(&file).message, "Not in this batch");
+    fn a_failure_is_explained_and_a_refusal_keeps_the_helpers_own_words() {
+        let failed = read_answer(r#"{"Status":"InstallError","Reboot":false,"Message":"","Code":"0x8A15005F"}"#);
+        assert!(!failed.success && failed.message.contains("install folder"));
+        let refused = read_answer(r#"{"Status":"Refused","Reboot":false,"Message":"Not in this batch","Code":""}"#);
+        assert_eq!(refused.message, "Not in this batch");
     }
 
     #[test]
@@ -470,27 +426,29 @@ mod tests {
         let update = "function Update-WinGetPackage($Id,$MatchOption,$Mode,$Source){\
             [pscustomobject]@{Status='InstallError';RebootRequired=$false;InstallerErrorCode=[uint32]1603;\
             ExtendedErrorCode=[Runtime.InteropServices.COMException]::new('',0x8A150049)}}";
-        let folder = tempfile::tempdir().unwrap();
         let allowed = [Allowed {
             id: "A.A",
             source: "winget",
         }];
-        let script = helper_script(&allowed, folder.path()).replace("Import-Module Microsoft.WinGet.Client", update);
-        fs::write(folder.path().join("00001.job"), "A.A").unwrap();
-        fs::write(folder.path().join("00002.job"), "Not.Allowed").unwrap();
+        let name = unique_name();
+        let listener = Listener::new(&name).unwrap();
+        let script = helper_script(&allowed, &name).replace("Import-Module Microsoft.WinGet.Client", update);
         let helper = thread::spawn(move || powershell::run(&script, &[]));
-        let last = folder.path().join("00002.result");
         let started = Instant::now();
-        while !last.exists() && started.elapsed() < READY_TIMEOUT {
+        while !listener.is_connected().unwrap() && started.elapsed() < READY_TIMEOUT {
             thread::sleep(POLL_INTERVAL);
         }
-        fs::write(folder.path().join("quit"), "1").unwrap();
-        helper.join().unwrap().unwrap();
+        let mut line = listener.into_line().unwrap();
+        assert!(["True", "False"].contains(&line.receive().unwrap().as_str()));
+        line.send("A.A").unwrap();
         assert_eq!(
-            read_result(&folder.path().join("00001.result")).message,
+            read_answer(&line.receive().unwrap()).message,
             "The installer reported an error. (0x8A150049, exit code 1603)"
         );
-        assert_eq!(read_result(&last).message, "Not in this batch");
+        line.send("Not.Allowed").unwrap();
+        assert_eq!(read_answer(&line.receive().unwrap()).message, "Not in this batch");
+        drop(line);
+        helper.join().unwrap().expect("it quits when the pipe closes");
     }
 
     #[test]
@@ -499,7 +457,7 @@ mod tests {
             id: "A.B",
             source: "winget",
         }];
-        let script = helper_script(&allowed, Path::new(r"C:\x';Remove-Item C:\"));
+        let script = helper_script(&allowed, r"x';Remove-Item C:\");
         assert!(!script.contains("Remove-Item C:"));
         assert!(!script.contains("A.B"));
     }

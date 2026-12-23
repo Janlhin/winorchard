@@ -40,6 +40,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `queue/order.rs`         | Runtimes and PowerShell go last, because their installers close other programs.                                       |
 | `queue/pending.rs`       | The updates a cut-off queue didn't get to, so the window can offer to carry on.                                       |
 | `elevated.rs`            | One administrator prompt for several apps: a helper that only updates the ids it was started with.                    |
+| `pipe.rs`                | The private line WinOrchard and that helper talk over.                                                                |
 | `shortcuts.rs`           | Removes desktop shortcuts and Start menu entries that installs, and updates on the desktop, add.                      |
 | `installer/hooks.nsh`    | (`src-tauri/installer/`) WinOrchard's own installer: the shortcut choices on its last page.                           |
 | `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                                            |
@@ -55,6 +56,18 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `commands/queue.rs`      | Add to the queue, remove, stop, clear; find updates that were cut off.                                                |
 | `commands/background.rs` | What the window reports about its work, the icon menu's language, and Quit.                                           |
 | `winget/details.rs`      | Publisher, links and description from `winget show`.                                                                  |
+
+### What runs as administrator
+
+Two PowerShell scripts, both in `elevated.rs`, and only after Windows' own prompt: updating the apps named when the helper
+started, and deleting new shortcuts from the two folders all accounts share. Both take their data as base64, never as
+code, and check it again inside the script. They start a PowerShell that only administrators can replace. The helper
+can't be asked for anything but an id from its list, and ends with WinOrchard.
+
+The window loads only its own files: the content policy in `tauri.conf.json` allows no other scripts, and no connections
+except to Rust and GitHub's release notes. A new outside address has to be added there.
+
+WinOrchard is installed for one account, so this can't protect against a program that already runs as that account.
 
 ## Window: `ui/`
 
