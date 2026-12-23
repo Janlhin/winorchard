@@ -2,11 +2,13 @@
 //! side). It runs here in Rust, on its own thread, so it carries on whatever the window does. After each change the
 //! window gets the whole queue as a `QueueChanged` event; `commands/queue.rs` holds what the window can ask for.
 //! Order: `order.rs`. Carrying on after WinOrchard was closed halfway: `pending.rs`. Administrator rights: `admin.rs`.
+//! Installing without shortcuts: `shortcuts.rs`.
 
 mod admin;
 pub mod order;
 pub mod pending;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
@@ -14,9 +16,10 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
-use crate::debug;
 use crate::sample::{self, Sample};
+use crate::shortcuts::{Before, Shortcuts};
 use crate::winget::{self, Action, Outcome, Package};
+use crate::{debug, elevated};
 use admin::Admin;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -40,6 +43,8 @@ pub struct QueueItem {
     /// Whether it may use the shared administrator prompt (Settings > "One administrator prompt for several apps").
     #[serde(skip)]
     elevate: bool,
+    /// What an install may add; an update leaves shortcuts alone. Sent to the window so trying again keeps the choice.
+    pub shortcuts: Shortcuts,
 }
 
 /// The whole queue, as the window shows it.
@@ -64,7 +69,7 @@ pub struct QueueChanged(pub QueueView);
 impl QueueView {
     /// Adds apps. One already waiting or running is left alone; one that finished before (a failure tried again)
     /// moves to the back. Returns whether the caller has to start the worker.
-    fn add(&mut self, packages: Vec<Package>, action: Action, elevate: bool) -> bool {
+    fn add(&mut self, packages: Vec<Package>, action: Action, elevate: bool, shortcuts: Shortcuts) -> bool {
         if !self.running {
             self.items.retain(|item| item.state != ItemState::Done);
             self.admin_declined = false;
@@ -82,6 +87,7 @@ impl QueueView {
                 state: ItemState::Waiting,
                 message: String::new(),
                 elevate,
+                shortcuts,
             });
         }
         self.sort_waiting();
@@ -164,8 +170,15 @@ impl Queue {
         self.lock().clone()
     }
 
-    pub fn add(self: &Arc<Self>, app: &AppHandle, packages: Vec<Package>, action: Action, elevate: bool) {
-        let start = self.change(app, |view| view.add(packages, action, elevate));
+    pub fn add(
+        self: &Arc<Self>,
+        app: &AppHandle,
+        packages: Vec<Package>,
+        action: Action,
+        elevate: bool,
+        shortcuts: Shortcuts,
+    ) {
+        let start = self.change(app, |view| view.add(packages, action, elevate, shortcuts));
         if start {
             let (queue, app) = (Arc::clone(self), app.clone());
             std::thread::spawn(move || queue.work(&app));
@@ -188,7 +201,8 @@ impl Queue {
     fn work(&self, app: &AppHandle) {
         debug::log("Queue started");
         let mut admin = Admin::default();
-        while let Some(next) = self.next_or_end(app) {
+        let mut shared_shortcuts = Vec::new();
+        while let Some(next) = self.next_or_end(app, &mut shared_shortcuts) {
             let pretend = app.state::<Sample>().active() || sample::is_sample_id(&next.pkg.id);
             if !pretend {
                 admin.prepare(self, app, &next);
@@ -202,7 +216,14 @@ impl Queue {
                 app.state::<Sample>()
                     .action(&next.pkg.id, next.action == Action::Update)
             } else {
-                run_one(&next, &mut admin)
+                let before = (next.action == Action::Install)
+                    .then(|| Before::look(app, next.shortcuts))
+                    .flatten();
+                let outcome = run_one(&next, &mut admin);
+                if let (true, Some(before)) = (outcome.success, before) {
+                    shared_shortcuts.extend(before.remove_new());
+                }
+                outcome
             };
             self.change(app, |view| view.finish(outcome));
         }
@@ -210,10 +231,15 @@ impl Queue {
     }
 
     /// The next app, or the end of this run. Both under one lock, so an app added at the last moment either is seen
-    /// here or starts a new run.
-    fn next_or_end(&self, app: &AppHandle) -> Option<QueueItem> {
+    /// here or starts a new run. Before the end, unwanted shortcuts that need administrator rights go in one prompt.
+    fn next_or_end(&self, app: &AppHandle, shared_shortcuts: &mut Vec<PathBuf>) -> Option<QueueItem> {
         if let Some(next) = self.lock().next() {
             return Some(next.clone());
+        }
+        if !shared_shortcuts.is_empty() {
+            self.change(app, |view| view.asking_for_admin = true);
+            elevated::delete_shared_shortcuts(&std::mem::take(shared_shortcuts));
+            self.change(app, |view| view.asking_for_admin = false);
         }
         self.change(app, |view| {
             let next = view.next().cloned();
@@ -280,6 +306,11 @@ fn run_one(item: &QueueItem, admin: &mut Admin) -> Outcome {
 mod tests {
     use super::*;
 
+    pub const BOTH: Shortcuts = Shortcuts {
+        desktop: true,
+        start_menu: true,
+    };
+
     pub fn package(id: &str) -> Package {
         Package {
             name: id.into(),
@@ -291,7 +322,7 @@ mod tests {
     }
 
     fn add(view: &mut QueueView, ids: &[&str]) -> bool {
-        view.add(ids.iter().map(|id| package(id)).collect(), Action::Update, true)
+        view.add(ids.iter().map(|id| package(id)).collect(), Action::Update, true, BOTH)
     }
 
     fn run_next(view: &mut QueueView, success: bool) {
@@ -380,7 +411,7 @@ mod tests {
     fn only_unfinished_updates_are_kept_for_a_restart() {
         let mut view = QueueView::default();
         add(&mut view, &["A.A", "B.B", "C.C"]);
-        view.add(vec![package("D.D")], Action::Install, true);
+        view.add(vec![package("D.D")], Action::Install, true, BOTH);
         run_next(&mut view, true);
         view.items[1].state = ItemState::Running;
         let left: Vec<String> = view.unfinished_updates().into_iter().map(|app| app.id).collect();

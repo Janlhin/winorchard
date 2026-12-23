@@ -1,5 +1,6 @@
 /** Persisted preferences and the update-list policy. */
 import type { Package } from '../api/client';
+import type { Shortcuts } from '../bindings';
 import type { Language } from '../i18n/language';
 
 export type Preferences = {
@@ -10,6 +11,10 @@ export type Preferences = {
   showUnknownVersions: boolean;
   showSystemTab: boolean;
   checkAppUpdates: boolean;
+  /** What apps installed here may add; the suggestion when `askShortcuts` is on. */
+  desktopShortcuts: boolean;
+  startMenuEntries: boolean;
+  askShortcuts: boolean;
   /** Shows the Developer section in Settings. */
   developerMode: boolean;
   skipped: Record<string, string>;
@@ -25,6 +30,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showUnknownVersions: true,
   showSystemTab: true,
   checkAppUpdates: true,
+  desktopShortcuts: true,
+  startMenuEntries: true,
+  askShortcuts: false,
   developerMode: false,
   skipped: {},
   selfUpdating: [],
@@ -56,6 +64,9 @@ export function readPreferences(): Preferences {
       showUnknownVersions: stored.showUnknownVersions !== false,
       showSystemTab: stored.showSystemTab !== false,
       checkAppUpdates: stored.checkAppUpdates !== false,
+      desktopShortcuts: stored.desktopShortcuts !== false,
+      startMenuEntries: stored.startMenuEntries !== false,
+      askShortcuts: stored.askShortcuts === true,
       developerMode: stored.developerMode === true,
       skipped: stored.skipped && typeof stored.skipped === 'object' ? stored.skipped : {},
       selfUpdating: Array.isArray(stored.selfUpdating) ? stored.selfUpdating : [],
@@ -63,6 +74,11 @@ export function readPreferences(): Preferences {
   } catch {
     return DEFAULT_PREFERENCES;
   }
+}
+
+export function savedShortcuts(): Shortcuts {
+  const { desktopShortcuts, startMenuEntries } = readPreferences();
+  return { desktop: desktopShortcuts, startMenu: startMenuEntries };
 }
 
 export function savePreferences(preferences: Preferences): void {

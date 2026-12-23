@@ -50,6 +50,15 @@ const TEXT = {
   get autoUpdate() {
     return t('Look for new versions of WinOrchard');
   },
+  get desktopShortcuts() {
+    return t('Desktop');
+  },
+  get startMenu() {
+    return t('Start menu');
+  },
+  get askShortcuts() {
+    return t('Ask for each app');
+  },
   get developer() {
     return t('Developer mode');
   },
@@ -87,7 +96,15 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
   }, []);
 
   function toggle(
-    key: 'checkOnLaunch' | 'elevateBatches' | 'showUnknownVersions' | 'showSystemTab' | 'checkAppUpdates',
+    key:
+      | 'checkOnLaunch'
+      | 'elevateBatches'
+      | 'showUnknownVersions'
+      | 'showSystemTab'
+      | 'checkAppUpdates'
+      | 'desktopShortcuts'
+      | 'startMenuEntries'
+      | 'askShortcuts',
   ) {
     onChange({ ...preferences, [key]: !preferences[key] });
   }
@@ -209,6 +226,33 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
               <Button onClick={() => onChange({ ...preferences, selfUpdating: [] })}>{t('Clear list')}</Button>
             </Card>
           )}
+          <Heading note={t('When off, removed after installing. Windows may ask for permission.')}>
+            {t('Shortcuts for new apps')}
+          </Heading>
+          <Card title={TEXT.desktopShortcuts}>
+            <Switch
+              label={t('Desktop shortcuts for new apps')}
+              checked={preferences.desktopShortcuts}
+              change={() => toggle('desktopShortcuts')}
+            />
+          </Card>
+          <Card
+            title={TEXT.startMenu}
+            description={t("When off, Windows Search may not find the app. Doesn't affect Microsoft Store apps.")}
+          >
+            <Switch
+              label={t('Start menu shortcuts for new apps')}
+              checked={preferences.startMenuEntries}
+              change={() => toggle('startMenuEntries')}
+            />
+          </Card>
+          <Card title={TEXT.askShortcuts} description={t('Your choices above are preselected.')}>
+            <Switch
+              label={TEXT.askShortcuts}
+              checked={preferences.askShortcuts}
+              change={() => toggle('askShortcuts')}
+            />
+          </Card>
           <Heading>{t('System tools')}</Heading>
           <Card title={TEXT.system} description={topgradeDescription(topgrade.data)}>
             <Switch label={TEXT.system} checked={preferences.showSystemTab} change={() => toggle('showSystemTab')} />

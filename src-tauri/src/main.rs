@@ -15,6 +15,7 @@ mod powershell;
 mod problem_report;
 mod queue;
 mod sample;
+mod shortcuts;
 mod single_instance;
 mod topgrade;
 mod winget;

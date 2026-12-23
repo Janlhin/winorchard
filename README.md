@@ -92,7 +92,8 @@ Preview versions don't update themselves: download new ones from Releases. Relea
 **Is it safe?** It's open source, and official downloads come only from the Releases page.
 
 - It only runs winget with apps it showed you. What you type is passed on as data, never as a script.
-- Its administrator helper only updates the apps you chose, then closes.
+- Its administrator helper only updates the apps you chose, then closes. If you turn shortcuts off, a second prompt only
+  deletes new shortcuts from the folders all accounts share.
 - It never runs Windows Update through Topgrade.
 
 SmartScreen's warning only means the download isn't signed. An **antivirus detection** is different: don't override it;

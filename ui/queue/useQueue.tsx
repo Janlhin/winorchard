@@ -6,7 +6,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { commands, events, type Action, type Package, type QueueItem, type QueueView } from '../bindings';
+import {
+  commands,
+  events,
+  type Action,
+  type Package,
+  type QueueItem,
+  type QueueView,
+  type Shortcuts,
+} from '../bindings';
+import { savedShortcuts } from '../settings/preferences';
 import { EMPTY_QUEUE, newer } from './queueState';
 
 export type QueueControls = {
@@ -14,7 +23,8 @@ export type QueueControls = {
   /** Whether the card shows its list. */
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
-  add: (packages: Package[], action: Action) => void;
+  /** `shortcuts`: what an install may add; without it, the settings decide. */
+  add: (packages: Package[], action: Action, shortcuts?: Shortcuts) => void;
   retry: (items: QueueItem[]) => void;
   remove: (pkg: Package) => void;
   /** Lets the running app finish and drops the rest. */
@@ -44,9 +54,9 @@ function useQueueState(elevate: () => boolean): QueueControls {
   }, [empty]);
 
   return useMemo(() => {
-    const add = (packages: Package[], action: Action) => {
+    const add = (packages: Package[], action: Action, shortcuts = savedShortcuts()) => {
       if (packages.length > 1) setExpanded(true);
-      void commands.addToQueue(packages, action, elevate());
+      void commands.addToQueue(packages, action, elevate(), shortcuts);
     };
     return {
       queue,
@@ -54,9 +64,10 @@ function useQueueState(elevate: () => boolean): QueueControls {
       setExpanded,
       add,
       retry: (items) => {
-        for (const action of ['update', 'install'] as const) {
-          const packages = items.filter((item) => item.action === action).map((item) => item.pkg);
-          if (packages.length > 0) add(packages, action);
+        const updates = items.filter((item) => item.action === 'update').map((item) => item.pkg);
+        if (updates.length > 0) add(updates, 'update');
+        for (const item of items) {
+          if (item.action === 'install') add([item.pkg], 'install', item.shortcuts);
         }
       },
       remove: (pkg) => void commands.removeFromQueue(pkg.id, pkg.source),

@@ -5,6 +5,8 @@
 //! (never pasted in as code), and Windows shows the prompt for that exact script. WinOrchard then only says which of
 //! those apps to do next, through numbered files in a work folder; an id outside the list is refused. It can only
 //! update, never install, and it quits when WinOrchard closes (it watches WinOrchard's process id).
+//!
+//! `delete_shared_shortcuts` asks separately, and its script only deletes shortcuts in Windows' two shared folders.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -29,6 +31,8 @@ use crate::{app_info, debug, powershell};
 const ERROR_CANCELLED: u32 = 1223;
 /// Importing winget's module takes a few seconds; after this long the helper is given up on.
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Deleting a few shortcuts takes a moment; PowerShell's own start is most of it.
+const DELETE_TIMEOUT_MS: u32 = 60_000;
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// The longest winget id the helper accepts (winget's own limit is 128).
 const MAX_ID_LENGTH: usize = 128;
@@ -247,6 +251,43 @@ fn describe(outcome: &Outcome) -> String {
     }
 }
 
+/// Deletes shortcuts from the desktop and Start menu that all accounts share, after one UAC prompt. If the user says No,
+/// they stay. Blocks: call it from a worker thread.
+pub fn delete_shared_shortcuts(files: &[PathBuf]) {
+    let Ok(process) = run_as_administrator(&delete_script(files)) else {
+        return;
+    };
+    // SAFETY: the handle stays open until `process` is dropped.
+    unsafe { WaitForSingleObject(process.0, DELETE_TIMEOUT_MS) };
+    for file in files {
+        if file.exists() {
+            debug::problem(&format!("The shared shortcut {} is still there", file.display()));
+        } else {
+            debug::log(&format!("Removed the new shared shortcut {}", file.display()));
+        }
+    }
+}
+
+/// The list goes in as base64, one path per line. The script checks each path itself: only a shortcut inside the
+/// shared desktop or Start menu is deleted, then its folder if that is empty.
+fn delete_script(files: &[PathBuf]) -> String {
+    let list: Vec<_> = files.iter().map(|file| file.to_string_lossy()).collect();
+    format!(
+        "$roots=@('CommonDesktopDirectory','CommonStartMenu' | ForEach-Object {{[Environment]::GetFolderPath($_)+'\\'}});\
+         $files=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')) -split \"`n\";\
+         foreach($file in $files){{\
+          $path=[IO.Path]::GetFullPath($file);\
+          $shared=$roots | Where-Object {{$path.StartsWith($_,'OrdinalIgnoreCase')}};\
+          if(-not $shared -or [IO.Path]::GetExtension($path) -notin '.lnk','.url'){{continue}};\
+          Remove-Item -LiteralPath $path -Force -EA SilentlyContinue;\
+          $folder=Split-Path $path;\
+          if((Split-Path $folder -Leaf) -notin 'Programs','Start Menu','Desktop' -and -not (Get-ChildItem -LiteralPath $folder -Force)){{\
+           Remove-Item -LiteralPath $folder -EA SilentlyContinue}}\
+         }}",
+        BASE64.encode(list.join("\n"))
+    )
+}
+
 /// The helper's script. Data (the allow-list, the folder) goes in as base64 and is decoded inside the script, so
 /// nothing in an app's id or a folder name can change what the script does.
 fn helper_script(allowed: &[Allowed], dir: &Path) -> String {
@@ -374,6 +415,32 @@ mod tests {
         )
         .unwrap();
         assert_eq!(read_result(&file).message, "Not in this batch");
+    }
+
+    #[test]
+    fn the_delete_script_refuses_everything_but_shared_shortcuts() {
+        let folder = tempfile::tempdir().unwrap();
+        let shared = folder.path().join("Shared").join("Programs");
+        let app = shared.join("App");
+        fs::create_dir_all(&app).unwrap();
+        let elsewhere = folder.path().join("Mine.lnk");
+        let (link, document) = (app.join("App's [1].lnk"), shared.join("Notes.txt"));
+        for file in [&elsewhere, &link, &document] {
+            fs::write(file, "").unwrap();
+        }
+        let sideways = shared.join(r"..\..\Mine.lnk");
+        let script = delete_script(&[elsewhere.clone(), sideways, document.clone(), link]);
+        assert!(!script.contains("Mine.lnk"), "paths travel as base64");
+        // The real script, with this test's folder in place of Windows' shared ones.
+        let (_, rest) = script.split_once(';').unwrap();
+        let shared_root = folder.path().join("Shared").display().to_string();
+        powershell::run(
+            &format!("$roots=@([IO.Path]::GetFullPath($env:SHARED)+'\\');{rest}"),
+            &[("SHARED", &shared_root)],
+        )
+        .unwrap();
+        assert!(elsewhere.exists() && document.exists());
+        assert!(!app.exists(), "the shortcut and its empty folder are gone");
     }
 
     #[test]

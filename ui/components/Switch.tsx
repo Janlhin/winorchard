@@ -11,7 +11,7 @@ export function Switch({ label, checked, change, disabled, tooltip }: Props) {
       disabled={disabled}
       title={tooltip}
       onClick={change}
-      class={`flex h-5 w-10 shrink-0 items-center rounded-full border px-1 disabled:opacity-40 ${checked ? 'border-accent bg-accent text-on-accent' : 'border-control-line bg-control'}`}
+      class={`flex h-5 w-10 shrink-0 items-center rounded-full border px-1 disabled:opacity-40 ${checked ? 'border-accent bg-accent text-on-accent' : 'border-switch-line bg-control'}`}
     >
       <span class="motion-knob size-3 rounded-full bg-current" />
     </button>

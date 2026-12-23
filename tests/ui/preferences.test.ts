@@ -1,7 +1,13 @@
 /** Regression tests for the list that feeds individual updates and Update all. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_PREFERENCES, packageKey, readPreferences, visibleUpdate } from '../../ui/settings/preferences.ts';
+import {
+  DEFAULT_PREFERENCES,
+  packageKey,
+  readPreferences,
+  savedShortcuts,
+  visibleUpdate,
+} from '../../ui/settings/preferences.ts';
 
 const pkg = { name: 'Example', id: 'Example.App', source: 'winget', version: '1', available: '2' };
 
@@ -23,4 +29,14 @@ test('developer mode is off unless it was switched on', () => {
   assert.equal(readPreferences().developerMode, false, 'settings saved before it existed');
   stored = JSON.stringify({ developerMode: true });
   assert.equal(readPreferences().developerMode, true);
+});
+
+test('new apps keep their shortcuts, without a question, unless that was changed', () => {
+  let stored = '{}';
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => stored }, configurable: true });
+  assert.deepEqual(savedShortcuts(), { desktop: true, startMenu: true });
+  assert.equal(readPreferences().askShortcuts, false);
+  stored = JSON.stringify({ desktopShortcuts: false, askShortcuts: true });
+  assert.deepEqual(savedShortcuts(), { desktop: false, startMenu: true });
+  assert.equal(readPreferences().askShortcuts, true);
 });

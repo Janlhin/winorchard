@@ -90,7 +90,7 @@ fn wants_helper(item: &QueueItem) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::package;
+    use super::super::tests::{BOTH, package};
     use super::*;
 
     fn item(id: &str, action: Action, elevate: bool) -> QueueItem {
@@ -100,6 +100,7 @@ mod tests {
             state: ItemState::Waiting,
             message: String::new(),
             elevate,
+            shortcuts: BOTH,
         }
     }
 

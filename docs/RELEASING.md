@@ -65,3 +65,9 @@ The updater only accepts files signed with WinOrchard's own key, which never goe
 
 This is not a Windows code signature. Without one, SmartScreen warns when someone runs the downloaded installer; updates
 from inside the app don't show that warning.
+
+## Shortcuts
+
+The installer's last page offers a desktop shortcut and a Start menu entry (`src-tauri/installer/hooks.nsh`). Installing
+again starts from the earlier choice; a silent install over an existing one, and WinOrchard's own update, leave
+shortcuts as they are. `/S /NS` installs silently without either.
