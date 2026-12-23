@@ -1,137 +1,142 @@
-<div align="center">
+<p align="center">
+  <img src="docs/images/logo.svg" alt="" width="96" height="96">
+</p>
 
-<img src="docs/images/logo.svg" alt="" width="112">
+<h1 align="center">WinOrchard</h1>
 
-# WinOrchard
+<p align="center">
+  <b>All your Windows apps, kept up to date.</b> A light, native-feeling window for winget.
+</p>
 
-**Update, install and manage your Windows apps in one place.**
+<p align="center">
+  <a href="https://github.com/nqble/winorchard/releases"><img src="https://img.shields.io/github/v/release/nqble/winorchard?include_prereleases&style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/nqble/winorchard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nqble/winorchard/ci.yml?branch=main&label=checks&style=flat-square" alt="Checks on the main branch"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat-square" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nqble/winorchard?style=flat-square" alt="MIT license"></a>
+</p>
 
-[![CI](https://github.com/nqble/winorchard/actions/workflows/ci.yml/badge.svg)](https://github.com/nqble/winorchard/actions/workflows/ci.yml)
-[![Preview release](https://img.shields.io/github/v/release/nqble/winorchard?include_prereleases&label=preview)](https://github.com/nqble/winorchard/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
+<p align="center">
+  <a href="https://github.com/nqble/winorchard/releases"><b>Download</b></a> ·
+  <a href="docs/CHANGELOG.md">What's new</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#contributing">Contribute</a>
+</p>
 
-Inspired by [Pearcleaner](https://github.com/alienator88/Pearcleaner), the open-source Mac app cleaner, and built for
-Windows.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/updates-dark.png">
+    <img src="docs/images/updates-light.png" alt="The Updates tab: apps with updates on the left; the selected app's versions, Update button and details on the right" width="860">
+  </picture>
+  <br>
+  <sub>Pictures use example data.</sub>
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/updates-dark.png">
-  <img src="docs/images/updates-light.png" alt="WinOrchard's Updates tab: apps with updates on the left; the selected app's versions, Update button and details on the right" width="860">
-</picture>
+## Why WinOrchard
 
-<sub>Screenshots use example data.</sub>
+- 🍎 **Everything in one place.** Update, find and install apps without typing a command.
+- 🛡️ **One administrator prompt.** Update many apps and Windows asks once, not for each.
+- 🪶 **Light.** The installer is about 2.5 MB. The app uses about 0% CPU when idle and gives its window's memory back.
+- 🪟 **At home on Windows 11.** Mica, Windows' own fonts and controls, light and dark.
+- 🔒 **Careful by design.** It only installs what you picked, and never changes Windows or firewall settings.
 
-</div>
-
----
-
-WinOrchard is a native-feeling window over [winget](https://learn.microsoft.com/windows/package-manager/), the package
-manager built into Windows. See every app that has an update, update one or all of them, and find new apps to install,
-without typing a single command.
+Inspired by [Pearcleaner](https://github.com/alienator88/Pearcleaner), the open-source Mac app cleaner.
 
 ## Features
 
 ### Updates
 
-- Every installed app with a newer version, at a glance, with its real icon.
-- Pick an app to see the installed and new version, the publisher, the website and release notes.
-- **Update all** (or Ctrl/Shift-click a few) updates them one after another with **a single Windows administrator
-  prompt**. Runtimes and PowerShell go last, since their installers close other programs.
-- Close the window whenever you like: updates carry on, with their progress in the notification area icon.
-- If WinOrchard closes halfway through its updates, it offers to carry on where it stopped.
-- When something fails, the reason is explained in plain words, not as an error code.
-- Skip a version, or hide an app that updates itself.
+See every app with a newer version, then update one, a few (Ctrl or Shift-click) or all of them. Skip a version, or hide
+an app that updates itself. When an update fails, WinOrchard says why in plain words.
+
+### Queue
+
+Updates and installs run one after another, with their progress in the corner. Add more at any time, remove waiting
+ones and retry failed ones. Close the window and they carry on in the notification area.
 
 ### Discover
 
-- Search the winget catalog and install apps with one click.
-- Apps you already have are marked **Installed**, and offer **Update** when a newer version exists.
+Search the winget catalog and install with one click. Apps you already have say so, and offer newer versions.
+
+![The Discover tab: search results, with an installed app offering a newer version](docs/images/discover-light.png)
 
 ### System
 
-- Update the rest of your tools (Scoop, npm, pip, Rust, .NET, WSL and more) through
-  [Topgrade](https://github.com/topgrade-rs/topgrade), if it's installed (WinOrchard can install it for you).
-- See exactly what each step will run before it runs. Tools that can't run right now stay switched off.
+Update your other tools (Scoop, npm, pip, Rust, .NET, WSL and more) through
+[Topgrade](https://github.com/topgrade-rs/topgrade), which WinOrchard can install for you. See what each tool runs before
+it runs.
 
-### At home on Windows 11
+![The System tab: Topgrade's tools with switches; one that failed its check is off](docs/images/system-light.png)
 
-- Mica backdrop, Windows' own fonts, icons and control shapes, in light and dark.
-- Fast and light: the last list appears instantly at startup while winget checks again behind it, and the app uses no
-  CPU while idle.
-- Stays in the notification area when you close it, and frees its window's memory while idle. Quit from its icon.
-- Behaves like an app, not a web page: no browser menus, reload or zoom.
-- English and Simplified Chinese.
-- Updates itself in one click and opens again with its release notes (released versions).
+### Languages
 
-## Screenshots
+English and Simplified Chinese.
 
-| Discover                                                                                                                            | System                                                                                                                      |
-| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/images/discover-light.png" alt="Discover: search results, with an installed app offering Update to a newer version"> | <img src="docs/images/system-light.png" alt="System: Topgrade tools with switches, one that failed its check switched off"> |
+## Get started
 
-## Install
+WinOrchard is in early preview.
 
-WinOrchard is in early preview. Download the installer from
-[Releases](https://github.com/nqble/winorchard/releases) and run it.
+1. **Download** the installer from [Releases](https://github.com/nqble/winorchard/releases) and run it. It isn't
+   code-signed yet: if SmartScreen warns, click **More info → Run anyway**.
+2. **Open WinOrchard.** It lists the apps with updates.
+3. **Pick an app and press Update**, or press **Update all**.
 
-> [!NOTE]
-> The preview installer isn't code-signed yet, so Windows SmartScreen may warn you before it runs: choose
-> **More info → Run anyway**. Preview builds don't update themselves; download new ones from Releases.
+You need Windows 10 or 11 (x64) with winget, which Windows includes as **App Installer**. If WinOrchard can't list your
+apps, install winget's PowerShell module once:
 
-### Requirements
+```powershell
+Install-Module Microsoft.WinGet.Client
+```
 
-- Windows 10 or 11 (x64) with winget, which Windows includes as **App Installer**.
-- PowerShell's winget module. If WinOrchard can't list your apps, install it once:
+Preview versions don't update themselves: download new ones from Releases. Released versions update in one click.
 
-  ```powershell
-  Install-Module Microsoft.WinGet.Client
-  ```
+**Is it safe?** It's open source, and official downloads come only from the Releases page.
 
-## Safety
+- It only runs winget with apps it showed you. What you type is passed on as data, never as a script.
+- Its administrator helper only updates the apps you chose, then closes.
+- It never runs Windows Update through Topgrade.
 
-WinOrchard installs software, sometimes as administrator, so it is careful by design:
+SmartScreen's warning only means the download isn't signed. An **antivirus detection** is different: don't override it;
+[open an issue](https://github.com/nqble/winorchard/issues) with the detection's name.
 
-- It only runs winget with app ids it showed you; anything you type is passed as data, never as script text.
-- The administrator helper accepts only the list of apps it was started with, and only updates them.
-- It never changes Windows or firewall settings, and never runs Windows Update through Topgrade.
+## Privacy
+
+- No account, no analytics, no telemetry. WinOrchard keeps your list of apps on your PC.
+- WinOrchard itself contacts only **GitHub, for its own updates and release notes**. The automatic check can be turned off.
+- winget, Topgrade and Windows' web view make their own connections, such as winget's searches and downloads.
 
 ## Roadmap
 
-- Uninstalling apps and cleaning up what they leave behind, in the spirit of Pearcleaner
+- Uninstall apps and clean up what they leave behind, in the spirit of Pearcleaner.
 
-## Build it yourself
+## Building from source
 
-You need [Rust](https://rustup.rs) and [Node.js](https://nodejs.org).
+You need Windows 10/11, [Rust](https://rustup.rs) (MSVC toolchain) with Visual Studio Build Tools, and
+[Node.js](https://nodejs.org).
 
 ```powershell
+git clone https://github.com/nqble/winorchard.git
+cd winorchard
 npm install
-npm run dev
+npm run dev           # run it, with live reload of the screens
+npm test              # Rust and UI tests
+npm run check:types   # type-check the window's code
+npm run format        # format the code (Prettier + rustfmt); CI checks it
+npm run build         # installer in src-tauri/target/release/bundle/nsis/
 ```
 
-| Command               | What it does                                          |
-| --------------------- | ----------------------------------------------------- |
-| `npm run dev`         | Runs the app with live reload of the screens.         |
-| `npm test`            | Runs the Rust and UI tests.                           |
-| `npm run check:types` | Type-checks the window's code.                        |
-| `npm run build`       | Builds the installer into `src-tauri/target/release`. |
+**Developer mode** in Settings has sample data and simulated runs, to try every screen without touching your PC.
 
-Turn on **Developer mode** in Settings to get sample data and simulated runs, so you can try every screen without
-touching your PC.
-
-### Learn the code
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together, and where every file lives
-- [docs/decisions/](docs/decisions/README.md): choices already made, and why
-- [CLAUDE.md](CLAUDE.md): how we write code here (principles, code shape, tests, commits)
-- [docs/RELEASING.md](docs/RELEASING.md): how releases are built, and the format of their notes
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): what changed in every release
-
-## Built with
-
-[Tauri 2](https://tauri.app) and Rust, [Preact](https://preactjs.com) with TypeScript,
+Built with [Tauri](https://tauri.app) (Rust + Windows' own web view), [Preact](https://preactjs.com) with TypeScript,
 [Tailwind CSS](https://tailwindcss.com), [TanStack Query](https://tanstack.com/query) and
 [tauri-specta](https://github.com/specta-rs/tauri-specta).
 
+## Contributing
+
+Contributions are welcome. For anything big, [open an issue](https://github.com/nqble/winorchard/issues) first. Start with
+[CLAUDE.md](CLAUDE.md): how the code is written. Where every file lives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Choices already made: [docs/decisions/](docs/decisions/README.md). How releases are built:
+[docs/RELEASING.md](docs/RELEASING.md).
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party components keep their own licenses.
