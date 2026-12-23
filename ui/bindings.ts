@@ -163,9 +163,10 @@ async queue() : Promise<QueueView> {
 },
 /**
  * Updates or installs these apps after whatever is already waiting. `elevate`: one administrator prompt for several.
+ * `shortcuts`: what installed apps may add.
  */
-async addToQueue(packages: Package[], action: Action, elevate: boolean) : Promise<void> {
-    await TAURI_INVOKE("add_to_queue", { packages, action, elevate });
+async addToQueue(packages: Package[], action: Action, elevate: boolean, shortcuts: Shortcuts) : Promise<void> {
+    await TAURI_INVOKE("add_to_queue", { packages, action, elevate, shortcuts });
 },
 /**
  * Takes out an app that is still waiting; a running one is never cut off.
@@ -281,7 +282,11 @@ export type QueueItem = { pkg: Package; action: Action; state: ItemState;
 /**
  * Why it failed, in plain words; empty otherwise.
  */
-message: string }
+message: string; 
+/**
+ * What an install may add; an update leaves shortcuts alone. Sent to the window so trying again keeps the choice.
+ */
+shortcuts: Shortcuts }
 /**
  * The whole queue, as the window shows it.
  */
@@ -306,6 +311,10 @@ adminDeclined: boolean }
  * Sent to the window when the user chose Quit during an update, so it can ask what to do.
  */
 export type QuitRequested = null
+/**
+ * What a newly installed app may add.
+ */
+export type Shortcuts = { desktop: boolean; startMenu: boolean }
 export type SystemResult = { success: boolean; output: string }
 export type TopgradeStep = { name: string; 
 /**

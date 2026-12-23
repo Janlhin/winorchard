@@ -6,7 +6,13 @@ import { describe, EMPTY_QUEUE, endedWell, findItem, newer, queueNeedsAttention 
 
 function item(name: string, state: QueueItem['state'], action: QueueItem['action'] = 'update'): QueueItem {
   const pkg = { name, id: `Example.${name}`, version: '1', available: '2', source: 'winget' };
-  return { pkg, action, state, message: state === 'failed' ? 'Blocked' : '' };
+  return {
+    pkg,
+    action,
+    state,
+    message: state === 'failed' ? 'Blocked' : '',
+    shortcuts: { desktop: true, startMenu: true },
+  };
 }
 
 function queue(running: boolean, ...items: QueueItem[]): QueueView {

@@ -3,11 +3,14 @@
  * the same whichever screen started it, and stays right after looking at another app.
  */
 import type { ComponentChildren } from 'preact';
+import { useRef, useState } from 'preact/hooks';
 import type { Action, Package } from '../bindings';
 import { BusyBar } from '../components/Busy';
 import { Button } from '../components/Button';
 import { diagnosticText, t } from '../i18n/language';
+import { readPreferences, savedShortcuts } from '../settings/preferences';
 import { findItem } from './queueState';
+import { ShortcutQuestion } from './ShortcutQuestion';
 import { useQueue } from './useQueue';
 
 const TEXT = {
@@ -44,20 +47,47 @@ type Props = {
 
 export function QueueAction({ pkg, action, text, label, busy, children }: Props) {
   const { queue, add } = useQueue();
+  const [asking, setAsking] = useState(false);
+  const buttons = useRef<HTMLDivElement>(null);
   const item = findItem(queue, pkg);
   const state = item?.state;
   const working = action === 'install' ? TEXT.installing : TEXT.updating;
   const buttonText = state === 'waiting' ? TEXT.waiting : state === 'running' ? working : text;
   const canStart = !state || state === 'failed';
+
+  function start() {
+    // Microsoft Store apps are always in the Start menu and never on the desktop, so there is nothing to ask.
+    const ask = action === 'install' && pkg.source !== 'msstore' && readPreferences().askShortcuts;
+    if (ask) setAsking(true);
+    else add([pkg], action);
+  }
+
+  if (asking) {
+    return (
+      <ShortcutQuestion
+        appName={pkg.name}
+        suggested={item?.shortcuts ?? savedShortcuts()}
+        onCancel={() => {
+          setAsking(false);
+          requestAnimationFrame(() => buttons.current?.querySelector('button')?.focus());
+        }}
+        onInstall={(choice) => {
+          setAsking(false);
+          add([pkg], action, choice);
+        }}
+      />
+    );
+  }
+
   return (
     <>
-      <div class="mt-6 flex gap-3">
+      <div ref={buttons} class="mt-6 flex gap-3">
         <Button
           variant="accent"
           minWidth={120}
           label={canStart ? label : undefined}
           disabled={busy || !canStart}
-          onClick={() => add([pkg], action)}
+          onClick={start}
         >
           {buttonText}
         </Button>
