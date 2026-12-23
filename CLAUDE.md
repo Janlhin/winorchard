@@ -55,6 +55,8 @@ When two principles conflict, the higher one wins.
 - **Keep comments and docs true.** If a change makes a comment or doc wrong, fix it in the same commit.
 - **Everything in the repository is written for everyone** (users and contributors), never as notes to one person.
   Reference docs go in `docs/`, choices already made in `docs/decisions/`. No new markdown files elsewhere.
+- **Every release has its own release notes**, in the format of `docs/RELEASING.md`. A change users notice adds its line
+  to the coming version's entry in `docs/CHANGELOG.md` and its translation in `CHANGELOG.zh-CN.md`, in the same commit.
 
 ## 4. Structure
 

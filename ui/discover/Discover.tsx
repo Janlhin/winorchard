@@ -5,19 +5,15 @@
  */
 import { diagnosticText, t } from '../i18n/language';
 import { useState } from 'preact/hooks';
-import type { Outcome, Package } from '../api/client';
-import {
-  useInstalledApps,
-  useInstalledIcons,
-  useInstallPackage,
-  usePackageDetails,
-  useSearchPackages,
-  useUpdatePackage,
-} from '../api/queries';
+import type { Package } from '../api/client';
+import { useInstalledApps, useInstalledIcons, usePackageDetails, useSearchPackages } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
-import { BusyBar, BusyRing } from '../components/Busy';
+import { BusyRing } from '../components/Busy';
 import { Button } from '../components/Button';
 import { Glyph } from '../components/Glyph';
+import { QueueAction } from '../queue/QueueAction';
+import { findItem } from '../queue/queueState';
+import { useQueue } from '../queue/useQueue';
 import { DetailsCard } from '../updates/UpdateDetail';
 import { versionText } from '../updates/versions';
 
@@ -58,25 +54,10 @@ const TEXT = {
   get install() {
     return t('Install');
   },
-  get installing() {
-    return t('Installing…');
-  },
   get upToDate() {
     return t('Installed and up to date');
   },
   updateTo: (version: string) => t('Update to {0}', version),
-  get updating() {
-    return t('Updating…');
-  },
-  get installed() {
-    return t('Installed.');
-  },
-  get updated() {
-    return t('Updated.');
-  },
-  get restart() {
-    return t('Done. Restart Windows to finish.');
-  },
 };
 
 export function useDiscover() {
@@ -84,7 +65,6 @@ export function useDiscover() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Package | null>(null);
   const search = useSearchPackages(query);
-  const install = useInstallPackage();
   const installedApps = useInstalledApps().data;
   const icons = useInstalledIcons(search.data ?? []).data;
 
@@ -100,7 +80,7 @@ export function useDiscover() {
     }
   }
 
-  return { icons, installedApps, input, setInput, query, selected, setSelected, search, install, submit };
+  return { icons, installedApps, input, setInput, query, selected, setSelected, search, submit };
 }
 
 type DiscoverState = ReturnType<typeof useDiscover>;
@@ -208,7 +188,6 @@ export function DiscoverDetail({ state, busy }: { state: DiscoverState; busy: bo
       key={JSON.stringify([pkg.source, pkg.id])}
       pkg={pkg}
       installed={installedCopy(state, pkg)}
-      install={state.install}
       busy={busy}
       icon={state.icons?.[pkg.id.toLowerCase()]}
     />
@@ -218,13 +197,12 @@ export function DiscoverDetail({ state, busy }: { state: DiscoverState; busy: bo
 type EntryProps = {
   pkg: Package;
   installed: Package | undefined;
-  install: DiscoverState['install'];
   busy: boolean;
   icon?: string;
 };
 
 /** Keyed by app, so one app's update result doesn't show on the next. */
-function CatalogEntry({ pkg, installed, install, busy, icon }: EntryProps) {
+function CatalogEntry({ pkg, installed, busy, icon }: EntryProps) {
   const details = usePackageDetails(pkg);
   return (
     <article class="motion-rise-inside flex flex-col p-8 pt-4">
@@ -250,7 +228,7 @@ function CatalogEntry({ pkg, installed, install, busy, icon }: EntryProps) {
       {installed ? (
         <InstalledAction installed={installed} busy={busy} />
       ) : (
-        <InstallAction pkg={pkg} install={install} busy={busy} />
+        <QueueAction pkg={pkg} action="install" text={TEXT.install} label={t('Install {0}', pkg.name)} busy={busy} />
       )}
       <h2 class="mt-8 mb-2 font-semibold">{TEXT.details}</h2>
       <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} />
@@ -258,73 +236,18 @@ function CatalogEntry({ pkg, installed, install, busy, icon }: EntryProps) {
   );
 }
 
-function InstallAction({ pkg, install, busy }: { pkg: Package; install: DiscoverState['install']; busy: boolean }) {
-  const same = samePackage(install.variables, pkg);
-  const outcome = same ? install.data : undefined;
-  const message = same ? (install.error?.message ?? resultMessage(outcome, TEXT.installed)) : null;
-  return (
-    <>
-      <div class="mt-6">
-        <Button
-          variant="accent"
-          minWidth={120}
-          label={t('Install {0}', pkg.name)}
-          disabled={busy || install.isPending || outcome?.success}
-          onClick={() => install.mutate(pkg)}
-        >
-          {same && install.isPending ? TEXT.installing : TEXT.install}
-        </Button>
-      </div>
-      {same && install.isPending && <BusyBar />}
-      {message && <ResultNote message={message} />}
-    </>
-  );
-}
-
 /** Up to date: a plain note. A newer version: Update, as on the Updates tab. */
 function InstalledAction({ installed, busy }: { installed: Package; busy: boolean }) {
-  const update = useUpdatePackage();
-  const updated = update.data?.success === true;
-  const message = update.error?.message ?? resultMessage(update.data, TEXT.updated);
-  if (!installed.available || updated) {
-    return (
-      <>
-        <p class="mt-6 flex items-center gap-2 text-success">
-          <Glyph name="check" size={14} />
-          {TEXT.upToDate}
-        </p>
-        {message && <ResultNote message={message} />}
-      </>
-    );
+  const { queue } = useQueue();
+  // Shown from the queue until the next check has read the new version.
+  if (installed.available || findItem(queue, installed)) {
+    const text = installed.available ? TEXT.updateTo(installed.available) : TEXT.installedLabel;
+    return <QueueAction pkg={installed} action="update" text={text} busy={busy} />;
   }
   return (
-    <>
-      <div class="mt-6">
-        <Button
-          variant="accent"
-          minWidth={120}
-          disabled={busy || update.isPending}
-          onClick={() => update.mutate(installed)}
-        >
-          {update.isPending ? TEXT.updating : TEXT.updateTo(installed.available)}
-        </Button>
-      </div>
-      {update.isPending && <BusyBar />}
-      {message && <ResultNote message={message} />}
-    </>
-  );
-}
-
-function ResultNote({ message }: { message: string }) {
-  return (
-    <p role="status" class="motion-rise mt-4 rounded-card border border-line bg-card p-3 select-text">
-      {diagnosticText(message)}
+    <p class="mt-6 flex items-center gap-2 text-success">
+      <Glyph name="check" size={14} />
+      {TEXT.upToDate}
     </p>
   );
-}
-
-function resultMessage(outcome: Outcome | undefined, success: string): string | null {
-  if (!outcome) return null;
-  if (!outcome.success) return outcome.message;
-  return outcome.restartNeeded ? TEXT.restart : success;
 }

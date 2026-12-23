@@ -1,0 +1,56 @@
+// Prints one version's entry from docs/CHANGELOG.md, with its Chinese translation, as GitHub release notes; the release workflow publishes them, and
+// the app shows them after the update.
+//   node tools/release-notes.mjs 1.0.0
+// Fails when the version has no entry or the entry breaks the format (ui/releaseNotes/format.ts, docs/RELEASING.md).
+import { readFileSync } from 'node:fs';
+import { END_OF_NOTES, noteProblems, translationMark, translationProblems } from '../ui/releaseNotes/format.ts';
+
+const KEPT = 'Your settings and saved lists are kept.';
+const download = (version) =>
+  `**Download:** \`WinOrchard_${version}_x64-setup.exe\` below, for Windows 10 and 11 (64-bit). You don't need the ` +
+  `other files: they are for the app's own updates and for developers.`;
+
+const KEPT_CHINESE = '您的设置和已保存的列表都会保留。';
+const downloadChinese = (version) =>
+  `**下载：** 下方的 \`WinOrchard_${version}_x64-setup.exe\`，适用于 Windows 10 和 11（64 位）。其他文件供应用自动更新和开发者使用，无需下载。`;
+
+/** Every entry of the changelog: "## v1.0.0 — title" and what follows it. */
+export function entries(changelog) {
+  const parts = changelog.replace(/\r/g, '').split(/^## /m).slice(1);
+  return parts.map((part) => {
+    const [title, ...body] = part.split('\n');
+    return { version: /^v(\S+)/.exec(title)?.[1], title: title.trim(), body: body.join('\n').trim() };
+  });
+}
+
+function entryFor(changelog, version, file) {
+  const entry = entries(changelog).find((candidate) => candidate.version === version);
+  if (!entry) throw new Error(`docs/${file} has no entry for v${version}. Add one first.`);
+  const problems = noteProblems(entry.body);
+  if (problems.length > 0) throw new Error(`docs/${file}, v${version}: ${problems.join('; ')}`);
+  return entry;
+}
+
+/** English first, then the Chinese translation, folded away on GitHub. The app shows the one in its own language. */
+export function releaseNotes(changelog, chineseChangelog, version) {
+  const english = entryFor(changelog, version, 'CHANGELOG.md');
+  const chinese = entryFor(chineseChangelog, version, 'CHANGELOG.zh-CN.md');
+  const problems = translationProblems(english.body, chinese.body);
+  if (problems.length > 0) throw new Error(`docs/CHANGELOG.zh-CN.md, v${version}: ${problems.join('; ')}`);
+  const parts = [
+    ...[`**${english.title}**`, english.body, KEPT, END_OF_NOTES, download(version)],
+    ...['<details>\n<summary>简体中文</summary>', translationMark('zh-CN')],
+    ...[`**${chinese.title}**`, chinese.body, KEPT_CHINESE, END_OF_NOTES, downloadChinese(version), '</details>'],
+  ];
+  return parts.join('\n\n') + '\n';
+}
+
+if (import.meta.main) {
+  const read = (file) => readFileSync(new URL(`../docs/${file}`, import.meta.url), 'utf8');
+  try {
+    process.stdout.write(releaseNotes(read('CHANGELOG.md'), read('CHANGELOG.zh-CN.md'), process.argv[2]));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}

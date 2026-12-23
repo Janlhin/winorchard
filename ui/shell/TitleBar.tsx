@@ -8,12 +8,11 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useState } from 'preact/hooks';
 import logo from '../../docs/images/logo.svg';
 import { Glyph, type GlyphName } from '../components/Glyph';
+import type { useAppUpdate } from '../settings/useAppUpdate';
+import { UpdateButton } from './UpdateButton';
 
 const TEXT = {
   title: 'WinOrchard',
-  get restartUpdate() {
-    return t('Update available');
-  },
   get settings() {
     return t('Settings');
   },
@@ -31,15 +30,14 @@ const TEXT = {
   },
 };
 
-export function TitleBar({
-  onSettings,
-  restart,
-  restartDisabled,
-}: {
+type Props = {
   onSettings: () => void;
-  restart?: () => void;
-  restartDisabled: boolean;
-}) {
+  /** While the release notes are open, the page behind them can't change. */
+  settingsDisabled: boolean;
+  appUpdate: ReturnType<typeof useAppUpdate>;
+};
+
+export function TitleBar({ onSettings, settingsDisabled, appUpdate }: Props) {
   const maximized = useMaximized();
   const appWindow = getCurrentWindow();
 
@@ -50,17 +48,14 @@ export function TitleBar({
         {TEXT.title}
       </span>
       <span class="grow" data-tauri-drag-region />
-      {restart && (
-        <button
-          type="button"
-          disabled={restartDisabled}
-          onClick={restart}
-          class="motion-rise px-2 text-xs text-accent hover:bg-subtle-hover disabled:opacity-40"
-        >
-          {TEXT.restartUpdate}
-        </button>
-      )}
-      <CaptionButton glyph="settings" label={TEXT.settings} onClick={onSettings} glyphSize={16} />
+      <UpdateButton update={appUpdate} />
+      <CaptionButton
+        glyph="settings"
+        label={TEXT.settings}
+        onClick={onSettings}
+        disabled={settingsDisabled}
+        glyphSize={16}
+      />
       <CaptionButton glyph="minimize" label={TEXT.minimize} onClick={() => appWindow.minimize()} />
       <CaptionButton
         glyph={maximized ? 'restore' : 'maximize'}
@@ -72,17 +67,25 @@ export function TitleBar({
   );
 }
 
-type CaptionProps = { glyph: GlyphName; label: string; onClick: () => void; danger?: boolean; glyphSize?: number };
+type CaptionProps = {
+  glyph: GlyphName;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  glyphSize?: number;
+};
 
-function CaptionButton({ glyph, label, onClick, danger, glyphSize = 10 }: CaptionProps) {
-  const hover = danger ? 'hover:bg-close-hover' : 'hover:bg-subtle-hover';
+function CaptionButton({ glyph, label, onClick, danger, disabled, glyphSize = 10 }: CaptionProps) {
+  const hover = danger ? 'enabled:hover:bg-close-hover' : 'enabled:hover:bg-subtle-hover';
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled}
       onClick={onClick}
-      class={`flex w-[46px] items-center justify-center ${hover}`}
+      class={`flex w-[46px] items-center justify-center disabled:opacity-40 ${hover}`}
     >
       <Glyph name={glyph} size={glyphSize} />
     </button>

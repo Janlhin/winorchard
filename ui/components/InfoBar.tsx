@@ -1,6 +1,6 @@
 /**
  * A message inside a pane, like WinUI's InfoBar: an icon, a bold title and a sentence, tinted by how much it
- * matters. Used for "No administrator access", "1 app needs a restart" and "The last batch didn't finish".
+ * matters. Used for "The last updates didn't finish".
  */
 import { Glyph } from './Glyph';
 

@@ -2,16 +2,18 @@
  * The right pane of the Updates tab, laid out like the WinUI version: the app and its publisher, the installed and
  * new version, Update and "Skip this version" (with the minor "updates itself" choice as a link below them, so it
  * doesn't read as a third main action), then a Details card from the app's catalog entry (description,
- * publisher, links, winget id). Results of an update are in plain words (Rust translates winget's codes).
+ * publisher, links, winget id). How an update goes is `queue/QueueAction.tsx`.
  */
-import { diagnosticText, t } from '../i18n/language';
+import { t } from '../i18n/language';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { ComponentChildren } from 'preact';
 import type { Details, Package } from '../api/client';
-import { usePackageDetails, useUpdatePackage } from '../api/queries';
+import { usePackageDetails } from '../api/queries';
 import { AppIcon } from '../components/AppIcon';
-import { BusyBar } from '../components/Busy';
 import { Button } from '../components/Button';
+import { QueueAction } from '../queue/QueueAction';
+import { findItem, isPending } from '../queue/queueState';
+import { useQueue } from '../queue/useQueue';
 import { versionText } from './versions';
 
 const TEXT = {
@@ -24,9 +26,6 @@ const TEXT = {
   get update() {
     return t('Update');
   },
-  get updating() {
-    return t('Updating…');
-  },
   get skip() {
     return t('Skip this version');
   },
@@ -35,12 +34,6 @@ const TEXT = {
   },
   get selfUpdatingHint() {
     return t('Hides this app from Updates; it updates through its own updater. You can undo this in Settings.');
-  },
-  get done() {
-    return t('Updated.');
-  },
-  get restart() {
-    return t('Updated. Restart Windows to finish.');
   },
   get details() {
     return t('Details');
@@ -69,7 +62,7 @@ const TEXT = {
 };
 
 type Actions = {
-  busy?: boolean;
+  busy: boolean;
   icon?: string;
   onSkip: (pkg: Package) => void;
   onSelfUpdating: (pkg: Package) => void;
@@ -84,7 +77,8 @@ export function UpdateDetail({ pkg, ...actions }: { pkg: Package | null } & Acti
 
 /** Keyed by app id, so the result of one app's update doesn't show on the next app. */
 function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & Actions) {
-  const update = useUpdatePackage();
+  const { queue } = useQueue();
+  const pending = isPending(findItem(queue, pkg));
   const details = usePackageDetails(pkg);
   const publisher = details.data?.publisher;
 
@@ -105,30 +99,16 @@ function Detail({ pkg, icon, busy, onSkip, onSelfUpdating }: { pkg: Package } & 
         <dd class="font-semibold">{pkg.available}</dd>
       </dl>
 
-      <div class="mt-6 flex gap-3">
-        <Button variant="accent" minWidth={120} disabled={busy || update.isPending} onClick={() => update.mutate(pkg)}>
-          {update.isPending ? TEXT.updating : TEXT.update}
-        </Button>
-        <Button disabled={busy || update.isPending || !pkg.available} onClick={() => onSkip(pkg)}>
+      <QueueAction pkg={pkg} action="update" text={TEXT.update} busy={busy}>
+        <Button disabled={pending || !pkg.available} onClick={() => onSkip(pkg)}>
           {TEXT.skip}
         </Button>
-      </div>
+      </QueueAction>
       <div class="mt-2 -ml-3">
-        <Button
-          variant="link"
-          tooltip={TEXT.selfUpdatingHint}
-          disabled={busy || update.isPending}
-          onClick={() => onSelfUpdating(pkg)}
-        >
+        <Button variant="link" tooltip={TEXT.selfUpdatingHint} disabled={pending} onClick={() => onSelfUpdating(pkg)}>
           {TEXT.selfUpdating}
         </Button>
       </div>
-
-      {update.isPending && <BusyBar />}
-      {update.data && (
-        <Result success={update.data.success} restart={update.data.restartNeeded} message={update.data.message} />
-      )}
-      {update.isError && <Result success={false} restart={false} message={update.error.message} />}
 
       <h2 class="mt-8 mb-2 font-semibold">{TEXT.details}</h2>
       <DetailsCard pkg={pkg} details={details.data} loading={details.isPending} />
@@ -196,15 +176,5 @@ function Link({ url, children }: { url: string | null | undefined; children: Com
     <button type="button" title={url} onClick={() => openUrl(url)} class="text-accent hover:underline">
       {`${parsed.host}${more}`}
     </button>
-  );
-}
-
-function Result({ success, restart, message }: { success: boolean; restart: boolean; message: string }) {
-  const text = success ? (restart ? TEXT.restart : TEXT.done) : diagnosticText(message);
-  const color = success ? 'text-success' : 'text-critical';
-  return (
-    <p role="status" class={`motion-rise mt-4 rounded-card border border-line bg-card p-3 ${color} select-text`}>
-      {text}
-    </p>
   );
 }

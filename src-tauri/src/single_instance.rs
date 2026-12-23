@@ -1,4 +1,4 @@
-//! Lets WinOrchard open only once: a second start brings the open window to the front and closes itself. Two copies
+//! Lets WinOrchard open only once: a second start opens or shows the first one's window and closes itself. Two copies
 //! could otherwise run updates at the same time. Windows-only. Used by `main.rs`.
 //!
 //! The first copy owns a named Windows event. A second copy finds that name taken and signals the event; the first
@@ -6,10 +6,12 @@
 
 use std::ptr::null;
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0};
 use windows_sys::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject};
 use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+use crate::background;
 
 /// `Local\` keeps the name to this Windows sign-in, so two people on one PC can each open WinOrchard.
 /// Development builds have their own name, so they can run beside the installed app.
@@ -17,9 +19,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWi
 const EVENT_NAME: &str = r"Local\app.winorchard.show";
 #[cfg(debug_assertions)]
 const EVENT_NAME: &str = r"Local\app.winorchard.dev.show";
-
-/// Must match the window's label in `capabilities/default.json` (Tauri's default).
-const MAIN_WINDOW: &str = "main";
 
 /// Proof that this is the only open copy. Windows frees the name when the app closes, even after a crash.
 pub struct SingleInstance {
@@ -57,11 +56,11 @@ fn claim_name(name: &str) -> Option<SingleInstance> {
 }
 
 impl SingleInstance {
-    /// Brings the window to the front each time another copy is started, for as long as the app runs.
+    /// Opens the window, or brings it to the front, each time another copy is started, for as long as the app runs.
     pub fn show_window_on_signal(self, app: AppHandle) {
         std::thread::spawn(move || {
             while self.wait(INFINITE) {
-                show_main_window(&app);
+                background::open_window(&app);
             }
         });
     }
@@ -78,16 +77,6 @@ impl Drop for SingleInstance {
         // SAFETY: this is the only owner of the handle.
         unsafe { CloseHandle(self.event) };
     }
-}
-
-fn show_main_window(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        return;
-    };
-    // Each step is best effort: a window that can't take the focus is still open.
-    let _ = window.show();
-    let _ = window.unminimize();
-    let _ = window.set_focus();
 }
 
 #[cfg(test)]

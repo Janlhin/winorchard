@@ -1,0 +1,54 @@
+/** What the queue's card says and when it may go by itself. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { QueueItem, QueueView } from '../../ui/bindings.ts';
+import { describe, EMPTY_QUEUE, endedWell, findItem, newer, queueNeedsAttention } from '../../ui/queue/queueState.ts';
+
+function item(name: string, state: QueueItem['state'], action: QueueItem['action'] = 'update'): QueueItem {
+  const pkg = { name, id: `Example.${name}`, version: '1', available: '2', source: 'winget' };
+  return { pkg, action, state, message: state === 'failed' ? 'Blocked' : '' };
+}
+
+function queue(running: boolean, ...items: QueueItem[]): QueueView {
+  return { ...EMPTY_QUEUE, running, items };
+}
+
+test('while it runs, the card names the app and counts those waiting', () => {
+  const running = queue(true, item('Git', 'running'), item('OBS', 'waiting'), item('VLC', 'waiting', 'install'));
+  assert.deepEqual(describe(running), { title: 'Updating Git', subtitle: '2 waiting' });
+  assert.equal(describe(queue(true, item('VLC', 'running', 'install'))).title, 'Installing VLC');
+  assert.equal(describe({ ...running, askingForAdmin: true }).title, 'Waiting for permission…');
+});
+
+test('a queue that ended well may go by itself; a failure or a restart stays', () => {
+  assert.equal(endedWell(queue(false, item('Git', 'done'))), true);
+  assert.equal(endedWell(queue(true, item('Git', 'done'))), false);
+  for (const state of ['failed', 'restart'] as const) {
+    const ended = queue(false, item('Git', 'done'), item('OBS', state));
+    assert.equal(endedWell(ended), false);
+    assert.equal(queueNeedsAttention(ended), true);
+  }
+  assert.equal(queueNeedsAttention(EMPTY_QUEUE), false);
+  assert.equal(queueNeedsAttention(queue(true, item('OBS', 'failed'))), false);
+});
+
+test('the end is told in one line', () => {
+  const title = (...items: QueueItem[]) => describe(queue(false, ...items)).title;
+  assert.equal(title(item('Git', 'done')), 'Git is updated');
+  assert.equal(title(item('VLC', 'done', 'install')), 'VLC is installed');
+  assert.equal(title(item('Git', 'done'), item('OBS', 'done')), '2 apps are ready');
+  assert.equal(title(item('Git', 'failed')), 'Git failed');
+  assert.equal(title(item('Git', 'done'), item('OBS', 'failed')), '1 done · 1 failed');
+});
+
+test('an app is found whatever the case of its id, but only in its own source', () => {
+  const view = queue(true, item('Git', 'running'));
+  assert.equal(findItem(view, { id: 'example.git', source: 'winget' })?.state, 'running');
+  assert.equal(findItem(view, { id: 'Example.Git', source: 'msstore' }), undefined);
+});
+
+test('an older picture of the queue never replaces a newer one', () => {
+  const current = { ...EMPTY_QUEUE, revision: 5 };
+  assert.equal(newer(current, { ...EMPTY_QUEUE, revision: 4 }), current);
+  assert.equal(newer(current, { ...EMPTY_QUEUE, revision: 6 }).revision, 6);
+});

@@ -19,6 +19,14 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - name: Write the release notes
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $notes = node tools/release-notes.mjs $version
+          if ($LASTEXITCODE -ne 0) { throw 'docs/CHANGELOG.md needs a valid entry for this version.' }
+          "NOTES<<END_OF_RELEASE_NOTES", $notes, 'END_OF_RELEASE_NOTES' | Add-Content -Encoding utf8 $env:GITHUB_ENV
+      - run: npm test
       - name: Prepare updater build configuration
         shell: pwsh
         env:
@@ -32,6 +40,7 @@ jobs:
             plugins = @{ updater = @{
               pubkey = $env:UPDATER_PUBLIC_KEY.Trim()
               requireSignedVersion = $true
+              windows = @{ installMode = 'quiet' }
               endpoints = @("https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json")
             } }
           } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 src-tauri/tauri.release.json
@@ -44,6 +53,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: WinOrchard ${{ github.ref_name }}
+          releaseBody: ${{ env.NOTES }}
           releaseDraft: true
           uploadUpdaterJson: true
           args: --config src-tauri/tauri.release.json

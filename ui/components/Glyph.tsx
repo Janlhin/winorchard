@@ -23,6 +23,8 @@ const GLYPHS = {
   code: '\uE943',
   sync: '\uE895',
   stack: '\uE8F1',
+  up: '\uE70E',
+  down: '\uE70D',
   puzzle: '\uEA86',
 };
 

@@ -14,8 +14,8 @@ use crate::winget::{Outcome, Package};
 /// Every sample app's id starts like this, so a sample app is never passed to winget even with sample mode off.
 const SAMPLE_ID_PREFIX: &str = "WinOrchard.Sample.";
 
-/// How long a pretend tool "runs": long enough to see the progress and to try "Stop after this step".
-pub const TOOL_RUN_TIME: Duration = Duration::from_millis(1500);
+/// How long a pretend tool, update or install "runs": long enough to see the progress and to try "Stop after this step".
+pub const RUN_TIME: Duration = Duration::from_millis(1500);
 
 /// The made-up System tab tools: name, id, state and the command a preview shows. One of each state, so every look
 /// can be tried. The ids are Topgrade's own shape, but sample mode never starts Topgrade.

@@ -1,12 +1,12 @@
-//! Updates, search, update and install. winget calls take seconds, so each runs on a worker thread
+//! Lists of updates and installed apps, search and details. winget calls take seconds, so each runs on a worker thread
 //! and the window stays responsive. The work itself is in `winget/`; sample mode (`sample.rs`) answers instead
-//! when it is on, and a sample app is never passed to winget.
+//! when it is on, and a sample app is never passed to winget. Updating and installing: `commands/queue.rs`.
 
 use tauri::State;
 
 use crate::sample::{self, Sample};
 use crate::winget::details::{self, Details};
-use crate::winget::{self, Action, Outcome, Package};
+use crate::winget::{self, Package};
 
 /// Installed apps with a newer version.
 #[tauri::command]
@@ -46,33 +46,6 @@ pub async fn search_packages(sample: State<'_, Sample>, query: String) -> Result
         return Ok(sample::search(&query));
     }
     on_worker(move || winget::search(&query)).await?
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn update_package(sample: State<'_, Sample>, id: String, source: String) -> Result<Outcome, String> {
-    if sample.active() || sample::is_sample_id(&id) {
-        return Ok(sample.action(&id, true));
-    }
-    on_worker(move || winget::run_action(Action::Update, &id, &source)).await
-}
-
-/// Installs an app; once it worked, the app joins the saved list of installed apps (so Discover says so).
-/// The argument is `pkg`, not `package`: that word is reserved in JavaScript, and ui/bindings.ts reuses the name.
-#[tauri::command]
-#[specta::specta]
-pub async fn install_package(sample: State<'_, Sample>, pkg: Package) -> Result<Outcome, String> {
-    if sample.active() || sample::is_sample_id(&pkg.id) {
-        return Ok(sample.action(&pkg.id, false));
-    }
-    on_worker(move || {
-        let outcome = winget::run_action(Action::Install, &pkg.id, &pkg.source);
-        if outcome.success {
-            winget::cache::remember_installed(&winget::cache::installed_file(), &pkg);
-        }
-        outcome
-    })
-    .await
 }
 
 /// Publisher, links and description from the app's catalog entry; `None` when winget has no entry.

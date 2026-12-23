@@ -5,13 +5,14 @@
 //! See docs/ARCHITECTURE.md for how the pieces fit together.
 
 mod app_info;
-mod batch;
+mod background;
 mod commands;
 mod debug;
 mod elevated;
 mod icons;
 mod per_user;
 mod powershell;
+mod queue;
 mod sample;
 mod single_instance;
 mod topgrade;
@@ -36,18 +37,22 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .manage(std::sync::Arc::new(batch::BatchControl::default()))
+        .manage(std::sync::Arc::new(queue::Queue::default()))
         .manage(std::sync::Arc::new(topgrade::Topgrade::default()))
         .manage(sample::Sample::default())
+        .manage(background::Background::default())
+        .on_window_event(background::on_window_event)
         .invoke_handler(commands.invoke_handler())
         .setup(move |app| {
             if app.config().plugins.0.contains_key("updater") {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
             commands.mount_events(app);
+            background::start(app)?;
             instance.show_window_on_signal(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running WinOrchard");
+        .build(tauri::generate_context!())
+        .expect("error while starting WinOrchard")
+        .run(|_app, event| background::on_run_event(&event));
 }

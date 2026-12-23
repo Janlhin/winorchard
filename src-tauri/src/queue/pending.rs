@@ -1,6 +1,6 @@
-//! A batch that didn't finish. Before each app, the apps still to do are written to `batch-pending.json` in the data
-//! folder; a batch that ends normally removes the file. If an installer closes WinOrchard mid-batch, the file is
-//! still there on the next start and the window offers to carry on.
+//! A queue that didn't finish. The updates still to do are written to `batch-pending.json` in the data folder with
+//! every change; an empty queue removes the file. If an installer closes WinOrchard halfway, the file is still there on
+//! the next start and the window offers to carry on.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,15 +29,15 @@ pub fn save(file: &Path, rest: &[PendingApp]) {
     let written = fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))
         .and_then(|_| fs::write(file, serde_json::to_string(rest).unwrap_or_default()));
     if let Err(error) = written {
-        debug::log(&format!("Saving batch progress failed: {error}"));
+        debug::log(&format!("Saving the queue failed: {error}"));
     }
 }
 
-pub fn clear(file: &Path) {
+fn clear(file: &Path) {
     let _ = fs::remove_file(file);
 }
 
-/// The apps a cut-off batch didn't get to; empty when the last batch finished.
+/// The updates a cut-off queue didn't get to; empty when the last one finished.
 pub fn load(file: &Path) -> Vec<PendingApp> {
     let Ok(text) = fs::read_to_string(file) else {
         return Vec::new();

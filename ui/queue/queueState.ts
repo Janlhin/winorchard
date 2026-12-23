@@ -1,0 +1,86 @@
+/**
+ * What the queue (src-tauri/src/queue/) means for a screen: its title, what can still be done with it, and how one
+ * app is doing. Pure logic, used by `QueueCard.tsx`, the app panes and `shell/useBackground.ts`.
+ */
+import type { Package, QueueItem, QueueView } from '../bindings';
+import type { GlyphName } from '../components/Glyph';
+import { t } from '../i18n/language.ts';
+
+export const EMPTY_QUEUE: QueueView = {
+  revision: 0,
+  items: [],
+  running: false,
+  askingForAdmin: false,
+  adminDeclined: false,
+};
+
+/** Answers can arrive out of order: an older picture of the queue never replaces a newer one. */
+export function newer(current: QueueView, next: QueueView): QueueView {
+  return next.revision >= current.revision ? next : current;
+}
+
+/** winget ids don't tell upper from lower case. */
+export function findItem(queue: QueueView, pkg: Pick<Package, 'id' | 'source'>): QueueItem | undefined {
+  const id = pkg.id.toLowerCase();
+  return queue.items.find((item) => item.pkg.id.toLowerCase() === id && item.pkg.source === pkg.source);
+}
+
+export function isPending(item: QueueItem | undefined): boolean {
+  return item?.state === 'waiting' || item?.state === 'running';
+}
+
+export function withState(queue: QueueView, state: QueueItem['state']): QueueItem[] {
+  return queue.items.filter((item) => item.state === state);
+}
+
+/** True when the queue ended with nothing left to read, so its card can go by itself. */
+export function endedWell(queue: QueueView): boolean {
+  return !queue.running && queue.items.length > 0 && queue.items.every((item) => item.state === 'done');
+}
+
+/** True when it ended with a failure, or an app that needs a restart. */
+export function queueNeedsAttention(queue: QueueView): boolean {
+  return !queue.running && queue.items.length > 0 && !endedWell(queue);
+}
+
+type Summary = { title: string; subtitle: string; glyph?: GlyphName };
+
+/** The card's two lines, also used for the notification area icon. */
+export function describe(queue: QueueView): Summary {
+  if (queue.askingForAdmin) {
+    return { title: t('Waiting for permission…'), subtitle: t('Click Yes in the Windows prompt.') };
+  }
+  return queue.running ? describeRunning(queue) : describeFinished(queue);
+}
+
+function describeRunning(queue: QueueView): Summary {
+  const waiting = withState(queue, 'waiting');
+  const running = withState(queue, 'running')[0];
+  const subtitle = waiting.length > 0 ? t('{0} waiting', waiting.length) : '';
+  if (!running) return { title: t('Getting ready…'), subtitle };
+  const { action, pkg } = running;
+  return { title: action === 'install' ? t('Installing {0}', pkg.name) : t('Updating {0}', pkg.name), subtitle };
+}
+
+function describeFinished(queue: QueueView): Summary {
+  const failed = withState(queue, 'failed');
+  const restarts = withState(queue, 'restart');
+  const good = queue.items.filter((item) => item.state === 'done' || item.state === 'restart');
+  if (failed.length > 0) {
+    const title =
+      good.length > 0
+        ? t('{0} done · {1} failed', good.length, failed.length)
+        : failed.length === 1
+          ? t('{0} failed', failed[0].pkg.name)
+          : t('{0} apps failed', failed.length);
+    return { title, subtitle: '', glyph: 'caution' };
+  }
+  const subtitle = restarts.length > 0 ? t('Restart Windows to finish.') : '';
+  return { title: doneTitle(good), subtitle, glyph: restarts.length > 0 ? 'restart' : 'check' };
+}
+
+function doneTitle(items: QueueItem[]): string {
+  if (items.length !== 1) return t('{0} apps are ready', items.length);
+  const { action, pkg } = items[0];
+  return action === 'install' ? t('{0} is installed', pkg.name) : t('{0} is updated', pkg.name);
+}

@@ -39,26 +39,6 @@ async searchPackages(query: string) : Promise<Result<Package[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async updatePackage(id: string, source: string) : Promise<Result<Outcome, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("update_package", { id, source }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Installs an app; once it worked, the app joins the saved list of installed apps (so Discover says so).
- * The argument is `pkg`, not `package`: that word is reserved in JavaScript, and ui/bindings.ts reuses the name.
- */
-async installPackage(pkg: Package) : Promise<Result<Outcome, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("install_package", { pkg }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 /**
  * Publisher, links and description from the app's catalog entry; `None` when winget has no entry.
  */
@@ -159,27 +139,60 @@ async runTopgradeStep(id: string, preview: boolean) : Promise<Result<SystemResul
 }
 },
 /**
- * Updates these apps one after another (runtimes and PowerShell last), with one administrator prompt.
+ * The queue as it is now, for a window that just opened.
  */
-async startBatch(packages: Package[], elevate: boolean) : Promise<Result<null, string>> {
+async queue() : Promise<QueueView> {
+    return await TAURI_INVOKE("queue");
+},
+/**
+ * Updates or installs these apps after whatever is already waiting. `elevate`: one administrator prompt for several.
+ */
+async addToQueue(packages: Package[], action: Action, elevate: boolean) : Promise<void> {
+    await TAURI_INVOKE("add_to_queue", { packages, action, elevate });
+},
+/**
+ * Takes out an app that is still waiting; a running one is never cut off.
+ */
+async removeFromQueue(id: string, source: string) : Promise<void> {
+    await TAURI_INVOKE("remove_from_queue", { id, source });
+},
+/**
+ * Takes out everything that is waiting, so the queue ends after the running app.
+ */
+async stopQueue() : Promise<void> {
+    await TAURI_INVOKE("stop_queue");
+},
+/**
+ * Forgets the results of finished apps.
+ */
+async clearFinished() : Promise<void> {
+    await TAURI_INVOKE("clear_finished");
+},
+/**
+ * The updates left over because WinOrchard was closed halfway; empty when the last run finished or one is going on.
+ */
+async interruptedUpdates() : Promise<PendingApp[]> {
+    return await TAURI_INVOKE("interrupted_updates");
+},
+/**
+ * Off the main thread, because it can wait for a window that is just being built there.
+ */
+async reportActivity(activity: Activity) : Promise<void> {
+    await TAURI_INVOKE("report_activity", { activity });
+},
+async setTrayLabels(open: string, quit: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("start_batch", { packages, elevate }) };
+    return { status: "ok", data: await TAURI_INVOKE("set_tray_labels", { open, quit }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * Stops after the app that is updating now; an installer that already started is never cut off.
+ * Quits, or sends `QuitRequested` back when something is still being updated.
  */
-async stopBatch() : Promise<void> {
-    await TAURI_INVOKE("stop_batch");
-},
-/**
- * The apps a batch didn't get to because WinOrchard was closed mid-batch; empty when the last batch finished.
- */
-async interruptedBatch() : Promise<PendingApp[]> {
-    return await TAURI_INVOKE("interrupted_batch");
+async quitApp() : Promise<void> {
+    await TAURI_INVOKE("quit_app");
 }
 }
 
@@ -187,9 +200,11 @@ async interruptedBatch() : Promise<PendingApp[]> {
 
 
 export const events = __makeEvents__<{
-batchEvent: BatchEvent
+queueChanged: QueueChanged,
+quitRequested: QuitRequested
 }>({
-batchEvent: "batch-event"
+queueChanged: "queue-changed",
+quitRequested: "quit-requested"
 })
 
 /** user-defined constants **/
@@ -199,35 +214,31 @@ batchEvent: "batch-event"
 /** user-defined types **/
 
 /**
- * What the window hears while a batch runs, in this order: started, (admin answer), item started/finished for
- * each app, finished.
+ * Whether to update an installed app or install a new one.
  */
-export type BatchEvent = 
+export type Action = "update" | "install"
 /**
- * The order the apps will run in, and whether Windows is about to ask for administrator rights.
+ * What the window is doing, as it last reported.
  */
-{ kind: "started"; order: string[]; askingForAdmin: boolean } | 
+export type Activity = { 
 /**
- * How the administrator prompt ended: `granted` false means each app that needs it asks on its own.
+ * Something is being updated or installed: closing hides the window, and Quit asks first.
  */
-{ kind: "adminAnswer"; granted: boolean } | { kind: "itemStarted"; id: string } | { kind: "itemFinished"; id: string; outcome: Outcome } | 
+working: boolean; 
 /**
- * `stopped` is true when the user pressed Stop; the apps not reached are listed in `not_started`.
+ * The work that just ended left something to read, such as why an app failed.
  */
-{ kind: "finished"; stopped: boolean; notStarted: string[] }
+needsAttention: boolean; 
+/**
+ * Progress for the icon's tooltip, such as "Updating 3 of 8…"; empty when idle.
+ */
+status: string }
 export type Details = { publisher: string | null; website: string | null; releaseNotes: string | null; description: string | null }
+export type ItemState = "waiting" | "running" | "done" | 
 /**
- * How an update or install ended.
+ * Done, but Windows has to restart to finish it.
  */
-export type Outcome = { success: boolean; 
-/**
- * Plain words for a person; empty on success.
- */
-message: string; restartNeeded: boolean; 
-/**
- * winget's own error code, like "0x8A15005F", for searching.
- */
-code: string | null }
+"restart" | "failed"
 /**
  * An app as the window shows it: installed (with an update) or found in the catalog.
  */
@@ -245,6 +256,39 @@ available: string | null;
  */
 source: string }
 export type PendingApp = { id: string; name: string }
+/**
+ * Sent to the window after every change.
+ */
+export type QueueChanged = QueueView
+export type QueueItem = { pkg: Package; action: Action; state: ItemState; 
+/**
+ * Why it failed, in plain words; empty otherwise.
+ */
+message: string }
+/**
+ * The whole queue, as the window shows it.
+ */
+export type QueueView = { 
+/**
+ * Goes up with every change, so the window can tell which of two answers is newer.
+ */
+revision: number; 
+/**
+ * In the order they run: finished ones first, then the running one, then those waiting.
+ */
+items: QueueItem[]; running: boolean; 
+/**
+ * Windows is asking for administrator rights right now.
+ */
+askingForAdmin: boolean; 
+/**
+ * The user said No to that prompt during this run, so each app that needs it asks on its own.
+ */
+adminDeclined: boolean }
+/**
+ * Sent to the window when the user chose Quit during an update, so it can ask what to do.
+ */
+export type QuitRequested = null
 export type SystemResult = { success: boolean; output: string }
 export type TopgradeStep = { name: string; 
 /**

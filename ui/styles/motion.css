@@ -45,6 +45,16 @@ select {
   }
 }
 
+/* What dims the page behind a dialog. */
+.motion-fade {
+  animation: motion-fade var(--motion-normal) linear;
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The accent bar under the selected tab, and the one beside the selected row. */
 .motion-grow-x {
   animation: motion-grow-x var(--motion-normal) var(--motion-ease);
@@ -69,11 +79,6 @@ select {
 }
 [aria-checked='true'] > .motion-knob {
   transform: translateX(18px);
-}
-
-/* The batch's progress bar, moving to its next step. */
-.motion-progress {
-  transition: width var(--motion-slow) var(--motion-ease);
 }
 
 /* Work of unknown length. It says "still busy", so it keeps moving when animations are off, as WinUI's does. */

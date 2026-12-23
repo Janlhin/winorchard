@@ -41,7 +41,7 @@ pub async fn run_topgrade_step(
 ) -> Result<SystemResult, String> {
     if sample.active() {
         if !preview {
-            on_worker(|| std::thread::sleep(sample::TOOL_RUN_TIME)).await?;
+            on_worker(|| std::thread::sleep(sample::RUN_TIME)).await?;
         }
         return sample.run_tool(&id, preview);
     }

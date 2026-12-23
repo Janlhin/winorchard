@@ -1,10 +1,10 @@
-//! The order a batch runs in. Some installers close other programs while they work (through Windows' Restart
+//! The order the queue runs in. Some installers close other programs while they work (through Windows' Restart
 //! Manager): .NET and Visual C++ runtimes close apps that use them, which can include WinOrchard itself, and a
 //! PowerShell update closes the PowerShell that runs winget. They go last, so whatever they close, the rest is done.
 
 use crate::winget::Package;
 
-/// Where an app goes in a batch: everything else first, then runtimes, then PowerShell.
+/// Where an app goes in the queue: everything else first, then runtimes, then PowerShell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rank {
     Normal,
@@ -36,13 +36,6 @@ pub fn rank(package: &Package) -> Rank {
     Rank::Normal
 }
 
-/// Keeps the user's order, moving runtimes and then PowerShell to the end.
-pub fn sort(mut packages: Vec<Package>) -> Vec<Package> {
-    // A stable sort keeps the order within each rank.
-    packages.sort_by_key(rank);
-    packages
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,29 +48,6 @@ mod tests {
             available: Some("2".into()),
             source: "winget".into(),
         }
-    }
-
-    #[test]
-    fn runtimes_then_powershell_go_last_and_the_rest_keep_their_order() {
-        let batch = vec![
-            package("Microsoft.PowerShell", "PowerShell"),
-            package("OBSProject.OBSStudio", "OBS Studio"),
-            package(
-                "Microsoft.DotNet.DesktopRuntime.8",
-                "Microsoft .NET Windows Desktop Runtime",
-            ),
-            package("Mp3tag.Mp3tag", "Mp3tag"),
-        ];
-        let ids: Vec<String> = sort(batch).into_iter().map(|p| p.id).collect();
-        assert_eq!(
-            ids,
-            [
-                "OBSProject.OBSStudio",
-                "Mp3tag.Mp3tag",
-                "Microsoft.DotNet.DesktopRuntime.8",
-                "Microsoft.PowerShell"
-            ]
-        );
     }
 
     #[test]
