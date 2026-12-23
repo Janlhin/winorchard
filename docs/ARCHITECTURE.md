@@ -40,7 +40,7 @@ generates into `ui/bindings.ts` each time a development build starts.
 | `queue/order.rs`         | Runtimes and PowerShell go last, because their installers close other programs.                                       |
 | `queue/pending.rs`       | The updates a cut-off queue didn't get to, so the window can offer to carry on.                                       |
 | `elevated.rs`            | One administrator prompt for several apps: a helper that only updates the ids it was started with.                    |
-| `shortcuts.rs`           | Installs without a desktop shortcut or Start menu entry: finds the new ones and removes them.                         |
+| `shortcuts.rs`           | Removes desktop shortcuts and Start menu entries that installs, and updates on the desktop, add.                      |
 | `installer/hooks.nsh`    | (`src-tauri/installer/`) WinOrchard's own installer: the shortcut choices on its last page.                           |
 | `per_user.rs`            | Apps installed for this account only, which skip the administrator helper.                                            |
 | `icon_cache.rs`          | Keeps found icons on disk, and says when one is looked up again.                                                      |

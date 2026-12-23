@@ -11,7 +11,7 @@ export type Preferences = {
   showUnknownVersions: boolean;
   showSystemTab: boolean;
   checkAppUpdates: boolean;
-  /** What apps installed here may add; the suggestion when `askShortcuts` is on. */
+  /** What apps installed here may add (`desktopShortcuts` counts for updates too); the suggestion when `askShortcuts` is on. */
   desktopShortcuts: boolean;
   startMenuEntries: boolean;
   askShortcuts: boolean;
