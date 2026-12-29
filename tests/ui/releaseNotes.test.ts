@@ -82,6 +82,10 @@ test('a translation that misses an item stops the release', () => {
   assert.throws(() => releaseNotes(ENGLISH, SIMPLIFIED, '1.1.0', TRADITIONAL.replace('- 二\n', '')), /other items/);
 });
 
+test('the Traditional Chinese changelog is required', () => {
+  assert.throws(() => releaseNotes(ENGLISH, SIMPLIFIED, '1.1.0'), /CHANGELOG\.zh-Hant\.md/);
+});
+
 test('a performance heading may carry a note, and unknown sections are left out', () => {
   const { sections, intro } = parseNotes('### ⚡ Performance — v1.1.0 vs v1.0.0\n- a\n### Other\n- hidden\ntext');
   assert.equal(sections.length, 1);

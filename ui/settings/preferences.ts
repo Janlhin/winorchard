@@ -61,14 +61,19 @@ export function hasSavedPreferences(): boolean {
   return localStorage.getItem(STORAGE_KEY) !== null;
 }
 
+/** WinOrchard 1.1.0 and older saved "zh-CN" for Simplified Chinese; keep those choices after the upgrade. */
+function storedLanguage(value: unknown): Language {
+  if (value === 'en' || value === 'zh-Hans' || value === 'zh-Hant') return value;
+  if (value === 'zh-CN') return 'zh-Hans';
+  if (value === 'zh-TW') return 'zh-Hant';
+  return systemLanguage();
+}
+
 export function readPreferences(): Preferences {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     return {
-      language:
-        stored.language === 'en' || stored.language === 'zh-Hans' || stored.language === 'zh-Hant'
-          ? stored.language
-          : systemLanguage(),
+      language: storedLanguage(stored.language),
       theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
       checkOnLaunch: stored.checkOnLaunch !== false,
       elevateBatches: stored.elevateBatches !== false,

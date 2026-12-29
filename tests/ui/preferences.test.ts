@@ -42,8 +42,13 @@ test('a saved language is kept, and a missing or unknown one follows the system'
     assert.equal(readPreferences().language, 'zh-Hant');
     stored = JSON.stringify({ language: 'zh-Hans' });
     assert.equal(readPreferences().language, 'zh-Hans');
+    setSystem('en-US');
+    stored = JSON.stringify({ language: 'zh-CN' });
+    assert.equal(readPreferences().language, 'zh-Hans', 'a language saved by 1.1.0 or older');
+    stored = JSON.stringify({ language: 'zh-TW' });
+    assert.equal(readPreferences().language, 'zh-Hant', 'the unreleased region tag');
     stored = JSON.stringify({ language: 'fr' });
-    assert.equal(readPreferences().language, 'zh-Hant', 'an unknown value falls back to the system');
+    assert.equal(readPreferences().language, 'en', 'an unknown value falls back to the system');
   } finally {
     if (navigatorBefore) Object.defineProperty(globalThis, 'navigator', navigatorBefore);
     else delete (globalThis as { navigator?: unknown }).navigator;

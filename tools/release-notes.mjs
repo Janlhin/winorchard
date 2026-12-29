@@ -36,7 +36,8 @@ function entryFor(changelog, version, file) {
 }
 
 /** English first, then the Chinese translations, folded away on GitHub. The app shows the one in its own language. */
-export function releaseNotes(changelog, simplifiedChangelog, version, traditionalChangelog = simplifiedChangelog) {
+export function releaseNotes(changelog, simplifiedChangelog, version, traditionalChangelog) {
+  if (!traditionalChangelog) throw new Error('Pass docs/CHANGELOG.zh-Hant.md as the fourth argument.');
   const english = entryFor(changelog, version, 'CHANGELOG.md');
   const simplified = entryFor(simplifiedChangelog, version, 'CHANGELOG.zh-Hans.md');
   const traditional = entryFor(traditionalChangelog, version, 'CHANGELOG.zh-Hant.md');
