@@ -8,8 +8,8 @@ import { wasUpdated } from '../../ui/releaseNotes/seen.ts';
 
 const read = (file: string) => readFileSync(new URL(`../../docs/${file}`, import.meta.url), 'utf8');
 const changelog = read('CHANGELOG.md');
-const simplifiedChangelog = read('CHANGELOG.zh-CN.md');
-const traditionalChangelog = read('CHANGELOG.zh-TW.md');
+const simplifiedChangelog = read('CHANGELOG.zh-Hans.md');
+const traditionalChangelog = read('CHANGELOG.zh-Hant.md');
 
 test('every entry of the changelog follows the format and is translated', () => {
   const all = entries(changelog);
@@ -57,16 +57,16 @@ test('the window reads what the release tool writes, without the download part',
 
 test('the window shows the notes in its own language, or English without a translation', () => {
   const written = releaseNotes(ENGLISH, SIMPLIFIED, '1.1.0', TRADITIONAL);
-  const simplified = parseNotes(written, 'zh-CN');
+  const simplified = parseNotes(written, 'zh-Hans');
   assert.equal(simplified.title, 'v1.1.0 — 图标');
   assert.deepEqual(simplified.intro, ['你好。']);
   assert.deepEqual(simplified.sections[0].items, ['一', '二']);
-  const traditional = parseNotes(written, 'zh-TW');
+  const traditional = parseNotes(written, 'zh-Hant');
   assert.equal(traditional.title, 'v1.1.0 — 圖示');
   assert.deepEqual(traditional.intro, ['你好。']);
   assert.deepEqual(traditional.sections[0].items, ['一', '二']);
-  assert.equal(parseNotes('**English**\n### ✨ New\n- a', 'zh-CN').title, 'English');
-  assert.equal(parseNotes('**English**\n### ✨ New\n- a', 'zh-TW').title, 'English');
+  assert.equal(parseNotes('**English**\n### ✨ New\n- a', 'zh-Hans').title, 'English');
+  assert.equal(parseNotes('**English**\n### ✨ New\n- a', 'zh-Hant').title, 'English');
 });
 
 test('Traditional Chinese section headings are recognized', () => {

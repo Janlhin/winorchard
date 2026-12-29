@@ -25,16 +25,29 @@ test('self-updating preferences apply only to the same package and source', () =
   assert.equal(visibleUpdate({ ...pkg, source: 'msstore' }, preferences), true);
 });
 
-test('a saved language is kept, and an unknown one falls back to English', () => {
+test('a saved language is kept, and a missing or unknown one follows the system', () => {
   let stored = '{}';
+  const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => stored }, configurable: true });
-  assert.equal(readPreferences().language, 'en');
-  stored = JSON.stringify({ language: 'zh-TW' });
-  assert.equal(readPreferences().language, 'zh-TW');
-  stored = JSON.stringify({ language: 'zh-CN' });
-  assert.equal(readPreferences().language, 'zh-CN');
-  stored = JSON.stringify({ language: 'fr' });
-  assert.equal(readPreferences().language, 'en');
+  const setSystem = (tag: string) =>
+    Object.defineProperty(globalThis, 'navigator', { value: { language: tag }, configurable: true });
+  try {
+    setSystem('en-US');
+    assert.equal(readPreferences().language, 'en');
+    setSystem('zh-Hans-CN');
+    assert.equal(readPreferences().language, 'zh-Hans', 'first start follows Windows');
+    setSystem('zh-Hant-TW');
+    assert.equal(readPreferences().language, 'zh-Hant', 'first start follows Windows');
+    stored = JSON.stringify({ language: 'zh-Hant' });
+    assert.equal(readPreferences().language, 'zh-Hant');
+    stored = JSON.stringify({ language: 'zh-Hans' });
+    assert.equal(readPreferences().language, 'zh-Hans');
+    stored = JSON.stringify({ language: 'fr' });
+    assert.equal(readPreferences().language, 'zh-Hant', 'an unknown value falls back to the system');
+  } finally {
+    if (navigatorBefore) Object.defineProperty(globalThis, 'navigator', navigatorBefore);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  }
 });
 
 test('developer mode is off unless it was switched on', () => {

@@ -1,7 +1,7 @@
 /** Persisted preferences and the update-list policy. */
 import type { Package } from '../api/client';
 import type { Shortcuts } from '../bindings';
-import type { Language } from '../i18n/language';
+import { systemLanguage, type Language } from '../i18n/language.ts';
 
 export type Preferences = {
   language: Language;
@@ -27,7 +27,9 @@ export type Preferences = {
 
 const STORAGE_KEY = 'winorchard.preferences.v1';
 export const DEFAULT_PREFERENCES: Preferences = {
-  language: 'en',
+  get language() {
+    return systemLanguage();
+  },
   theme: 'system',
   checkOnLaunch: true,
   elevateBatches: true,
@@ -63,7 +65,10 @@ export function readPreferences(): Preferences {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     return {
-      language: stored.language === 'zh-CN' || stored.language === 'zh-TW' ? stored.language : 'en',
+      language:
+        stored.language === 'en' || stored.language === 'zh-Hans' || stored.language === 'zh-Hant'
+          ? stored.language
+          : systemLanguage(),
       theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
       checkOnLaunch: stored.checkOnLaunch !== false,
       elevateBatches: stored.elevateBatches !== false,

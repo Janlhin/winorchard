@@ -25,10 +25,10 @@ test('only a new number counts as a change', () => {
 });
 
 test('is translated', () => {
-  setLanguage('zh-CN');
+  setLanguage('zh-Hans');
   try {
     assert.equal(downloadText({ received: 1.2 * MB, total: 2.5 * MB }), '正在下载… 1.2 / 2.5 MB');
-    setLanguage('zh-TW');
+    setLanguage('zh-Hant');
     assert.equal(downloadText({ received: 1.2 * MB, total: 2.5 * MB }), '正在下載… 1.2 / 2.5 MB');
   } finally {
     setLanguage('en');

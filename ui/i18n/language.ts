@@ -1,14 +1,27 @@
 /** Bundled UI translations and placeholder formatting. English doubles as the fallback. */
-import simplified from './zh-CN.json' with { type: 'json' };
-import traditional from './zh-TW.json' with { type: 'json' };
+import simplified from './zh-Hans.json' with { type: 'json' };
+import traditional from './zh-Hant.json' with { type: 'json' };
 
-export type Language = 'en' | 'zh-CN' | 'zh-TW';
+/** Script-based tags, matching the system's default Chinese language tags. */
+export type Language = 'en' | 'zh-Hans' | 'zh-Hant';
 
 const catalogs: Record<Exclude<Language, 'en'>, Record<string, string>> = {
-  'zh-CN': simplified,
-  'zh-TW': traditional,
+  'zh-Hans': simplified,
+  'zh-Hant': traditional,
 };
 let language: Language = 'en';
+
+/**
+ * The language to use before the person picks one. WebView2's `navigator.language` follows Windows' language list,
+ * so the system's default needs no extra command. Region tags without a script (zh-TW, zh-HK, zh-MO) imply Hant.
+ */
+export function systemLanguage(tag = typeof navigator !== 'undefined' ? navigator.language : undefined): Language {
+  const parts = (tag ?? '').toLowerCase().split(/[-_]/);
+  if (parts[0] !== 'zh') return 'en';
+  return parts.includes('hant') || parts.includes('tw') || parts.includes('hk') || parts.includes('mo')
+    ? 'zh-Hant'
+    : 'zh-Hans';
+}
 
 export function setLanguage(next: Language): void {
   language = next;

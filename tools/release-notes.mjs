@@ -38,18 +38,18 @@ function entryFor(changelog, version, file) {
 /** English first, then the Chinese translations, folded away on GitHub. The app shows the one in its own language. */
 export function releaseNotes(changelog, simplifiedChangelog, version, traditionalChangelog = simplifiedChangelog) {
   const english = entryFor(changelog, version, 'CHANGELOG.md');
-  const simplified = entryFor(simplifiedChangelog, version, 'CHANGELOG.zh-CN.md');
-  const traditional = entryFor(traditionalChangelog, version, 'CHANGELOG.zh-TW.md');
+  const simplified = entryFor(simplifiedChangelog, version, 'CHANGELOG.zh-Hans.md');
+  const traditional = entryFor(traditionalChangelog, version, 'CHANGELOG.zh-Hant.md');
   for (const [file, translated] of [
-    ['CHANGELOG.zh-CN.md', simplified],
-    ['CHANGELOG.zh-TW.md', traditional],
+    ['CHANGELOG.zh-Hans.md', simplified],
+    ['CHANGELOG.zh-Hant.md', traditional],
   ]) {
     const problems = translationProblems(english.body, translated.body);
     if (problems.length > 0) throw new Error(`docs/${file}, v${version}: ${problems.join('; ')}`);
   }
   const parts = [
     ...[`**${english.title}**`, english.body, KEPT, END_OF_NOTES, download(version)],
-    ...['<details>\n<summary>简体中文</summary>', translationMark('zh-CN')],
+    ...['<details>\n<summary>简体中文</summary>', translationMark('zh-Hans')],
     ...[
       `**${simplified.title}**`,
       simplified.body,
@@ -58,7 +58,7 @@ export function releaseNotes(changelog, simplifiedChangelog, version, traditiona
       downloadSimplified(version),
       '</details>',
     ],
-    ...['<details>\n<summary>繁體中文</summary>', translationMark('zh-TW')],
+    ...['<details>\n<summary>繁體中文</summary>', translationMark('zh-Hant')],
     ...[
       `**${traditional.title}**`,
       traditional.body,
@@ -75,7 +75,7 @@ if (import.meta.main) {
   const read = (file) => readFileSync(new URL(`../docs/${file}`, import.meta.url), 'utf8');
   try {
     process.stdout.write(
-      releaseNotes(read('CHANGELOG.md'), read('CHANGELOG.zh-CN.md'), process.argv[2], read('CHANGELOG.zh-TW.md')),
+      releaseNotes(read('CHANGELOG.md'), read('CHANGELOG.zh-Hans.md'), process.argv[2], read('CHANGELOG.zh-Hant.md')),
     );
   } catch (error) {
     console.error(error.message);
