@@ -25,6 +25,18 @@ test('self-updating preferences apply only to the same package and source', () =
   assert.equal(visibleUpdate({ ...pkg, source: 'msstore' }, preferences), true);
 });
 
+test('a saved language is kept, and an unknown one falls back to English', () => {
+  let stored = '{}';
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => stored }, configurable: true });
+  assert.equal(readPreferences().language, 'en');
+  stored = JSON.stringify({ language: 'zh-TW' });
+  assert.equal(readPreferences().language, 'zh-TW');
+  stored = JSON.stringify({ language: 'zh-CN' });
+  assert.equal(readPreferences().language, 'zh-CN');
+  stored = JSON.stringify({ language: 'fr' });
+  assert.equal(readPreferences().language, 'en');
+});
+
 test('developer mode is off unless it was switched on', () => {
   let stored = '{}';
   Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => stored }, configurable: true });

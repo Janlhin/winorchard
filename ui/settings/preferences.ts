@@ -63,7 +63,7 @@ export function readPreferences(): Preferences {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     return {
-      language: stored.language === 'zh-CN' ? 'zh-CN' : 'en',
+      language: stored.language === 'zh-CN' || stored.language === 'zh-TW' ? stored.language : 'en',
       theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'system',
       checkOnLaunch: stored.checkOnLaunch !== false,
       elevateBatches: stored.elevateBatches !== false,

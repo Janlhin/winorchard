@@ -157,7 +157,8 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
               value={preferences.language}
               onChange={(event) => {
                 const language = event.currentTarget.value;
-                if (language === 'en' || language === 'zh-CN') onChange({ ...preferences, language });
+                if (language === 'en' || language === 'zh-CN' || language === 'zh-TW')
+                  onChange({ ...preferences, language });
               }}
             >
               <option value="en" lang="en">
@@ -165,6 +166,9 @@ export function Settings({ preferences, onChange, onClose, onShowNotes, appUpdat
               </option>
               <option value="zh-CN" lang="zh-CN">
                 简体中文
+              </option>
+              <option value="zh-TW" lang="zh-TW">
+                繁體中文
               </option>
             </select>
           </Card>

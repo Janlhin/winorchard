@@ -1,9 +1,13 @@
-/** Bundled UI translation and placeholder formatting. English doubles as the fallback. */
-import chinese from './zh-CN.json' with { type: 'json' };
+/** Bundled UI translations and placeholder formatting. English doubles as the fallback. */
+import simplified from './zh-CN.json' with { type: 'json' };
+import traditional from './zh-TW.json' with { type: 'json' };
 
-export type Language = 'en' | 'zh-CN';
+export type Language = 'en' | 'zh-CN' | 'zh-TW';
 
-const catalog: Record<string, string> = chinese;
+const catalogs: Record<Exclude<Language, 'en'>, Record<string, string>> = {
+  'zh-CN': simplified,
+  'zh-TW': traditional,
+};
 let language: Language = 'en';
 
 export function setLanguage(next: Language): void {
@@ -11,8 +15,8 @@ export function setLanguage(next: Language): void {
 }
 
 export function t(english: string, ...values: Array<string | number>): string {
-  const message =
-    language === 'zh-CN' && Object.prototype.hasOwnProperty.call(catalog, english) ? catalog[english] : english;
+  const catalog = language === 'en' ? undefined : catalogs[language];
+  const message = catalog && Object.prototype.hasOwnProperty.call(catalog, english) ? catalog[english] : english;
   return message.replace(/\{(\d+)\}/g, (placeholder, index: string) => {
     const value = values[Number(index)];
     return value === undefined ? placeholder : String(value);
